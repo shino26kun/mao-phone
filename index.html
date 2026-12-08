@@ -109,8 +109,8 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const IMG = { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp',
-              left:'mao_gaze_left.webp', right:'mao_gaze_right.webp' };
+const IMG = { base:'mao_base.webp?v=14', blink:'mao_blink.webp?v=14', smile:'mao_smile.webp?v=14',
+              left:'mao_gaze_left.webp?v=14', right:'mao_gaze_right.webp?v=14' };
 Object.values(IMG).forEach(s => { const i = new Image(); i.src = s; });
 
 let mode = 'idle';           // idle | greet | gaze | sleep
