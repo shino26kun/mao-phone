@@ -263,7 +263,7 @@ function detect() {
     const wasAbsent = now - faceGoneAt > 20000 && now - faceSeenAt > 20000;
     faceSeenAt = now; lastFaceAt = now; lastCx = cx; lastCy = cy;
     // 基準（キャリブレーション）からのズレで視線を決める
-    const relX = cx - (basePos ? basePos.cx : 0.5), relY = cy - (basePos ? basePos.cy : 0.5);
+    const relX = (basePos ? basePos.cx : 0.5) - cx, relY = cy - (basePos ? basePos.cy : 0.5); // 左右は鏡像に合わせる
     let zone = gazeDir;
     if (gazeDir === 'left')  zone = relX > 0.03 ? (relX > 0.09 ? 'right' : 'base') : 'left';
     else if (gazeDir === 'right') zone = relX < -0.03 ? (relX < -0.09 ? 'left' : 'base') : 'right';
