@@ -92,7 +92,7 @@ Object.values(IMG).forEach(s => { const i = new Image(); i.src = s; });
 
 let mode = 'idle';           // idle | greet | gaze | sleep
 let camOn = false, detector = null, camStream = null, detectTimer = null;
-let faceSeenAt = 0, faceGoneAt = Date.now(), lastGreetAt = 0, gazeDir = 'base';
+let faceSeenAt = 0, faceGoneAt = Date.now(), lastGreetAt = 0, gazeDir = 'base', lastFaceAt = 0;
 let blinkTimer = null, smileUntil = 0;
 const DIRNAME = { left:'左', base:'正面', right:'右', smile:'笑顔' };
 
@@ -107,11 +107,16 @@ function setStill(name) {
   if (still.dataset.cur !== name) { still.src = IMG[name]; still.dataset.cur = name; }
   still.style.display = 'block'; vid.style.display = 'none';
 }
-function setLean(cx, cy) {
-  const tx = (cx - 0.5) * 72, ty = (cy - 0.5) * 34, rot = (cx - 0.5) * 6;
-  lean.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) rotate(' + rot.toFixed(2) + 'deg)';
+const faceLean = { x:0, y:0, r:0 }, tiltLean = { x:0, y:0, r:0 };
+function applyLean() {
+  const x = faceLean.x + tiltLean.x, y = faceLean.y + tiltLean.y, r = faceLean.r + tiltLean.r;
+  lean.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + r.toFixed(2) + 'deg)';
 }
-function clearLean() { lean.style.transform = ''; }
+function setLean(cx, cy) {
+  faceLean.x = (cx - 0.5) * 72; faceLean.y = (cy - 0.5) * 34; faceLean.r = (cx - 0.5) * 6;
+  applyLean();
+}
+function clearLean() { faceLean.x = 0; faceLean.y = 0; faceLean.r = 0; applyLean(); }
 function updateClock() {
   const d = new Date();
   $('clock').textContent = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
@@ -143,7 +148,7 @@ function scheduleBlink() {
 // 状態の見直し（1秒ごと）
 setInterval(() => {
   const now = Date.now();
-  const facePresent = camOn && (now - faceSeenAt < 2500);
+  const facePresent = camOn && (now - faceSeenAt < 4500);
   if (mode === 'gaze' && !facePresent && now - faceGoneAt > 60000) goIdle();
   if (mode !== 'sleep' && mode !== 'greet') {
     if ((isNight() && !facePresent && now - Math.max(faceGoneAt, lastGreetAt) > 5*60000) ||
@@ -185,8 +190,8 @@ async function startCam() {
       const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
       const fileset = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
       const opts = dg => ({
-        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite', delegate: dg },
-        runningMode: 'VIDEO', minDetectionConfidence: 0.4
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_full_range/float16/1/blaze_face_full_range.tflite', delegate: dg },
+        runningMode: 'VIDEO', minDetectionConfidence: 0.3
       });
       try { detector = await vision.FaceDetector.createFromOptions(fileset, opts('GPU')); }
       catch (e) { detector = await vision.FaceDetector.createFromOptions(fileset, opts('CPU')); }
@@ -227,7 +232,7 @@ function detect() {
     const cy = (bb.originY + bb.height/2) / cam.videoHeight;
     const close = (bb.width / cam.videoWidth) > 0.42;
     const wasAbsent = now - faceGoneAt > 20000 && now - faceSeenAt > 20000;
-    faceSeenAt = now;
+    faceSeenAt = now; lastFaceAt = now;
     // 視線ゾーン（ヒステリシス付き）
     let zone = gazeDir;
     if (gazeDir === 'left')  zone = cx > 0.52 ? (cx > 0.58 ? 'right' : 'base') : 'left';
@@ -243,9 +248,39 @@ function detect() {
       statusEl.textContent = 'カメラ：見ています（' + DIRNAME[gazeDir] + '）';
     }
   } else {
-    if (now - faceSeenAt > 2500 && faceGoneAt < faceSeenAt) { faceGoneAt = faceSeenAt; clearLean(); }
-    if (mode === 'gaze') statusEl.textContent = 'カメラ：オン（顔なし）';
+    const inGrace = lastFaceAt && (now - lastFaceAt < 4000);
+    if (!inGrace) {
+      if (now - faceSeenAt > 2500 && faceGoneAt < faceSeenAt) { faceGoneAt = faceSeenAt; clearLean(); }
+      if (mode === 'gaze') statusEl.textContent = 'カメラ：オン（顔なし）';
+    }
   }
+}
+
+// 端末の傾き（ジャイロ）: まおが傾きに合わせて寄る・傾く。急な動きには笑顔で反応
+let tiltBase = null, prevTilt = null;
+function onTilt(e) {
+  if (e.gamma === null || e.beta === null) return;
+  if (!tiltBase) { tiltBase = { g: e.gamma, b: e.beta }; prevTilt = { g: e.gamma, b: e.beta }; return; }
+  const dg = e.gamma - tiltBase.g, db = e.beta - tiltBase.b;
+  const jump = Math.abs(e.gamma - prevTilt.g) + Math.abs(e.beta - prevTilt.b);
+  prevTilt = { g: e.gamma, b: e.beta };
+  tiltLean.x = Math.max(-38, Math.min(38, dg * 1.5));
+  tiltLean.y = Math.max(-22, Math.min(22, db * 0.9));
+  tiltLean.r = Math.max(-5, Math.min(5, dg * 0.18));
+  applyLean();
+  if (jump > 34 && Date.now() > smileUntil) {
+    smileUntil = Date.now() + 1200;
+    const wrap = $('mediaWrap'); wrap.classList.remove('bounce'); void wrap.offsetWidth; wrap.classList.add('bounce');
+    if (mode === 'gaze') { setStill('smile'); setTimeout(() => { if (mode === 'gaze') setStill(gazeDir); }, 1200); }
+  }
+}
+if (window.DeviceOrientationEvent) {
+  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+    document.addEventListener('click', function req() {
+      DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') addEventListener('deviceorientation', onTilt); }).catch(()=>{});
+      document.removeEventListener('click', req);
+    });
+  } else addEventListener('deviceorientation', onTilt);
 }
 if (localStorage.getItem('maoCam') === 'on') startCam();
 </script>
