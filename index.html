@@ -129,6 +129,7 @@ let mode = 'idle';           // idle | greet | gaze | sleep
 let camOn = false, detector = null, camStream = null, detectTimer = null;
 let faceSeenAt = 0, faceGoneAt = Date.now(), lastGreetAt = 0, gazeDir = 'base', lastFaceAt = 0, lastCloseSmileAt = 0;
 let basePos = null, lastCx = 0, lastCy = 0, lastTilt = null, debugOn = false;
+let nextBreakAt = Date.now() + 50000, breakFlip = false;
 let lastError = '', detectCount = 0, lastDrawAt = 0;
 try { basePos = JSON.parse(localStorage.getItem('maoBase') || 'null'); } catch (e) { basePos = null; }
 let blinkTimer = null, smileUntil = 0;
@@ -166,6 +167,14 @@ addEventListener('resize', updateClock);
 
 function goSleep() { if (mode !== 'sleep') { mode = 'sleep'; clearLean(); setVideo('sleep.mp4', true); document.body.classList.add('sleeping'); } }
 function goIdle() { mode = 'idle'; clearLean(); setVideo('idle.mp4', true); document.body.classList.remove('sleeping'); }
+function doBreak() {
+  mode = 'break';
+  breakFlip = !breakFlip;
+  setVideo(breakFlip ? 'greet.mp4?v=23' : 'break_look.mp4?v=23', false);
+  const back = () => { if (mode === 'break') { goIdle(); nextBreakAt = Date.now() + 45000 + Math.random() * 50000; } };
+  vid.addEventListener('ended', back, { once: true });
+  setTimeout(back, 12000);
+}
 function goGreet() {
   mode = 'greet'; lastGreetAt = Date.now(); document.body.classList.remove('sleeping');
   setVideo('greet.mp4', false);
@@ -188,10 +197,11 @@ setInterval(() => {
   const now = Date.now();
   const facePresent = camOn && (now - faceSeenAt < 4500);
   if (mode === 'gaze' && !facePresent && now - faceGoneAt > 60000) goIdle();
-  if (mode !== 'sleep' && mode !== 'greet') {
+  if (mode !== 'sleep' && mode !== 'greet' && mode !== 'break') {
     if ((isNight() && !facePresent && now - Math.max(faceGoneAt, lastGreetAt) > 5*60000) ||
         (now - faceGoneAt > 10*60000 && !facePresent)) goSleep();
   }
+  if (mode === 'idle' && !isNight() && now > nextBreakAt) doBreak();
   if (mode === 'sleep' && facePresent) goGreet();
 }, 1000);
 
