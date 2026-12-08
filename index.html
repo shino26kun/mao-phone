@@ -117,6 +117,7 @@ let mode = 'idle';           // idle | greet | gaze | sleep
 let camOn = false, detector = null, camStream = null, detectTimer = null;
 let faceSeenAt = 0, faceGoneAt = Date.now(), lastGreetAt = 0, gazeDir = 'base', lastFaceAt = 0, lastCloseSmileAt = 0;
 let basePos = null, lastCx = 0, lastCy = 0, lastTilt = null, debugOn = false;
+let lastError = '', detectCount = 0, lastDrawAt = 0;
 try { basePos = JSON.parse(localStorage.getItem('maoBase') || 'null'); } catch (e) { basePos = null; }
 let blinkTimer = null, smileUntil = 0;
 const DIRNAME = { left:'左', base:'正面', right:'右', smile:'笑顔' };
@@ -229,6 +230,7 @@ async function startCam() {
     noteEl.textContent = '';
     detectTimer = setInterval(detect, 300);
   } catch (e) {
+    lastError = 'カメラ起動エラー：' + (e && (e.name || e.message) || e);
     statusEl.textContent = 'カメラ：起動できませんでした';
     noteEl.textContent = 'カメラの許可が必要です。ブラウザの設定で許可してください。';
     stopCam(true);
@@ -249,7 +251,8 @@ function detect() {
   const cam = $('cam');
   if (cam.readyState < 2) return;
   let res;
-  try { res = detector.detectForVideo(cam, performance.now()); } catch (e) { return; }
+  try { res = detector.detectForVideo(cam, performance.now()); detectCount++; }
+  catch (e) { if (!lastError) lastError = '検出エラー：' + (e && (e.message || e.name) || e); return; }
   const dets = res && res.detections ? res.detections : [];
   const now = Date.now();
   if (dets.length > 0) {
@@ -289,6 +292,7 @@ function detect() {
 function drawDebug(cx, cy, bb, relX, relY) {
   const cam = $('cam'), cvs = $('dbgCanvas'), ctx = cvs.getContext('2d');
   const W = cvs.width, H = cvs.height;
+  lastDrawAt = Date.now();
   ctx.save(); ctx.scale(-1, 1); ctx.translate(-W, 0);
   try { ctx.drawImage(cam, 0, 0, W, H); } catch (e) {}
   ctx.restore();
@@ -306,14 +310,30 @@ function drawDebug(cx, cy, bb, relX, relY) {
     txt = '顔は検出されていません';
   }
   txt += '\n端末の傾き：' + (lastTilt ? '左右 ' + Math.round(lastTilt.g) + '° ／ 前後 ' + Math.round(lastTilt.b) + '°' : '未取得');
+  txt += '\nカメラ：' + (camOn ? 'ON（' + cam.videoWidth + '×' + cam.videoHeight + '）' : 'OFF')
+       + ' ／ 検出器：' + (detector ? '読込済み' : '未読込')
+       + ' ／ 検出回数：' + detectCount;
+  txt += '\nエラー：' + (lastError || 'なし');
   $('dbgText').textContent = txt;
 }
 $('dbgBtn').addEventListener('click', () => {
   debugOn = !debugOn;
   $('debug').style.display = debugOn ? 'block' : 'none';
   $('dbgBtn').classList.toggle('on', debugOn);
-  if (debugOn && !camOn) noteEl.textContent = '調整モードにはカメラ ON が必要です';
+  if (debugOn && !camOn) { $('dbgText').textContent = 'カメラを起動しています…'; startCam(); }
 });
+// 検出が止まっている間も調整画面にはカメラ映像を出す
+setInterval(() => {
+  if (debugOn && camOn && Date.now() - lastDrawAt > 700) {
+    const cam = $('cam');
+    if (cam.readyState >= 2) {
+      const cvs = $('dbgCanvas'), ctx = cvs.getContext('2d');
+      ctx.save(); ctx.scale(-1, 1); ctx.translate(-cvs.width, 0);
+      try { ctx.drawImage(cam, 0, 0, cvs.width, cvs.height); } catch (e) {}
+      ctx.restore();
+    }
+  }
+}, 250);
 $('calBtn').addEventListener('click', () => {
   if (Date.now() - lastFaceAt < 3000 && lastFaceAt) {
     basePos = { cx: lastCx, cy: lastCy };
