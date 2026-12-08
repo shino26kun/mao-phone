@@ -92,7 +92,7 @@ Object.values(IMG).forEach(s => { const i = new Image(); i.src = s; });
 
 let mode = 'idle';           // idle | greet | gaze | sleep
 let camOn = false, detector = null, camStream = null, detectTimer = null;
-let faceSeenAt = 0, faceGoneAt = Date.now(), lastGreetAt = 0, gazeDir = 'base', lastFaceAt = 0;
+let faceSeenAt = 0, faceGoneAt = Date.now(), lastGreetAt = 0, gazeDir = 'base', lastFaceAt = 0, lastCloseSmileAt = 0;
 let blinkTimer = null, smileUntil = 0;
 const DIRNAME = { left:'左', base:'正面', right:'右', smile:'笑顔' };
 
@@ -230,7 +230,7 @@ function detect() {
     const bb = dets[0].boundingBox;
     const cx = (bb.originX + bb.width/2) / cam.videoWidth;
     const cy = (bb.originY + bb.height/2) / cam.videoHeight;
-    const close = (bb.width / cam.videoWidth) > 0.50;
+    const close = (bb.width / cam.videoWidth) > 0.62;
     const wasAbsent = now - faceGoneAt > 20000 && now - faceSeenAt > 20000;
     faceSeenAt = now; lastFaceAt = now;
     // 視線ゾーン（ヒステリシス付き）
@@ -238,7 +238,12 @@ function detect() {
     if (gazeDir === 'left')  zone = cx > 0.52 ? (cx > 0.58 ? 'right' : 'base') : 'left';
     else if (gazeDir === 'right') zone = cx < 0.48 ? (cx < 0.42 ? 'left' : 'base') : 'right';
     else zone = cx < 0.46 ? 'left' : (cx > 0.54 ? 'right' : 'base');
-    gazeDir = close ? 'smile' : zone;
+    gazeDir = zone;
+    if (close && mode === 'gaze' && now - lastCloseSmileAt > 20000) {
+      lastCloseSmileAt = now; smileUntil = now + 1500;
+      setStill('smile');
+      setTimeout(() => { if (mode === 'gaze') setStill(gazeDir); }, 1500);
+    }
     if (mode === 'sleep') goGreet();
     else if (wasAbsent && mode !== 'greet' && now - lastGreetAt > 30000) goGreet();
     else if (mode === 'idle') goGaze();
