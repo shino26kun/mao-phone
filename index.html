@@ -96,6 +96,7 @@
 <div id="bar">
   <button class="btn" id="camBtn">カメラ OFF</button>
   <button class="btn main" id="talkBtn">話す</button>
+  <button class="btn" id="styleBtn">視線：顔</button>
   <button class="btn" id="dbgBtn">調整</button>
   <button class="btn" id="fsBtn">全画面</button>
 </div>
@@ -104,10 +105,20 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const IMG = { base:'mao_base.webp?v=16', blink:'mao_blink.webp?v=16', smile:'mao_smile.webp?v=16',
-              left:'mao_gaze_left.webp?v=16', right:'mao_gaze_right.webp?v=16',
-              up:'mao_gaze_up.webp?v=16', down:'mao_gaze_down.webp?v=16' };
+const IMG = { base:'mao_base.webp?v=18', blink:'mao_blink.webp?v=18', smile:'mao_smile.webp?v=18',
+              left:'mao_gaze_left.webp?v=18', right:'mao_gaze_right.webp?v=18',
+              up:'mao_gaze_up.webp?v=18', down:'mao_gaze_down.webp?v=18',
+              leftEye:'mao_gaze_left_eye.webp?v=18', rightEye:'mao_gaze_right_eye.webp?v=18' };
 Object.values(IMG).forEach(s => { const i = new Image(); i.src = s; });
+let gazeStyle = localStorage.getItem('maoGazeStyle') || 'face';
+function gazeImg(dir) {
+  if (gazeStyle === 'eye') {
+    if (dir === 'left') return 'leftEye';
+    if (dir === 'right') return 'rightEye';
+    if (dir === 'up' || dir === 'down') return 'base';
+  }
+  return dir;
+}
 
 let mode = 'idle';           // idle | greet | gaze | sleep
 let camOn = false, detector = null, camStream = null, detectTimer = null;
@@ -156,13 +167,13 @@ function goGreet() {
   setVideo('greet.mp4', false);
   setTimeout(() => { if (mode === 'greet') goGaze(); }, 6000);
 }
-function goGaze() { mode = 'gaze'; document.body.classList.remove('sleeping'); setStill(gazeDir); scheduleBlink(); }
+function goGaze() { mode = 'gaze'; document.body.classList.remove('sleeping'); setStill(gazeImg(gazeDir)); scheduleBlink(); }
 function scheduleBlink() {
   clearTimeout(blinkTimer);
   blinkTimer = setTimeout(() => {
     if (mode === 'gaze' && Date.now() > smileUntil && gazeDir !== 'up' && gazeDir !== 'down') {
       setStill('blink');
-      setTimeout(() => { if (mode === 'gaze' && Date.now() > smileUntil) setStill(gazeDir); }, 160);
+      setTimeout(() => { if (mode === 'gaze' && Date.now() > smileUntil) setStill(gazeImg(gazeDir)); }, 160);
     }
     scheduleBlink();
   }, 2600 + Math.random()*3000);
@@ -185,7 +196,7 @@ $('stage').addEventListener('click', e => {
   if (e.target.closest('#bar') || e.target.closest('#debug')) return;
   smileUntil = Date.now() + 1300;
   const wrap = $('mediaWrap'); wrap.classList.remove('bounce'); void wrap.offsetWidth; wrap.classList.add('bounce');
-  if (mode === 'gaze' || mode === 'sleep') { setStill('smile'); setTimeout(() => { if (mode === 'gaze') setStill(gazeDir); }, 1300); }
+  if (mode === 'gaze' || mode === 'sleep') { setStill('smile'); setTimeout(() => { if (mode === 'gaze') setStill(gazeImg(gazeDir)); }, 1300); }
   if (mode === 'sleep') goIdle();
 });
 
@@ -278,7 +289,7 @@ function detect() {
     else if (mode === 'idle') goGaze();
     if (mode === 'gaze') {
       setLean(relX, relY);
-      if (now > smileUntil) setStill(gazeDir);
+      if (now > smileUntil) setStill(gazeImg(gazeDir));
       statusEl.textContent = 'カメラ：見ています（' + DIRNAME[gazeDir] + '）';
     }
   } else {
@@ -319,6 +330,14 @@ function drawDebug(cx, cy, bb, relX, relY) {
   txt += '\nエラー：' + (lastError || 'なし');
   $('dbgText').textContent = txt;
 }
+function syncStyleBtn() { $('styleBtn').textContent = gazeStyle === 'eye' ? '視線：目' : '視線：顔'; }
+$('styleBtn').addEventListener('click', () => {
+  gazeStyle = gazeStyle === 'eye' ? 'face' : 'eye';
+  localStorage.setItem('maoGazeStyle', gazeStyle);
+  syncStyleBtn();
+  if (mode === 'gaze') setStill(gazeImg(gazeDir));
+});
+syncStyleBtn();
 $('dbgBtn').addEventListener('click', () => {
   debugOn = !debugOn;
   $('debug').style.display = debugOn ? 'block' : 'none';
