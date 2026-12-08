@@ -58,6 +58,19 @@
     font-size:20px; font-weight:bold; color:#fff; background:rgba(20,28,55,.55);
     padding:5px 14px; border-radius:999px; font-variant-numeric: tabular-nums;
   }
+  #debug {
+    position:fixed; top:calc(52px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+    background:rgba(12,18,38,.82); border:1px solid rgba(255,255,255,.25); border-radius:14px;
+    padding:10px; z-index:5; text-align:center; max-width:92vw;
+  }
+  #dbgCanvas { width:320px; max-width:80vw; border-radius:8px; background:#000; }
+  #dbgText {
+    color:#fff; font-size:13px; line-height:1.55; white-space:pre-line;
+    text-align:left; margin:8px 2px; font-variant-numeric: tabular-nums;
+  }
+  .dbgBtns { display:flex; gap:8px; justify-content:center; }
+  .dbgBtns .btn { font-size:14px; padding:9px 16px; }
+  .dbgHint { color:rgba(255,255,255,.75); font-size:11px; margin-top:8px; line-height:1.5; }
   #note {
     position:fixed; left:0; right:0; bottom:86px; text-align:center;
     font-size:12px; color:rgba(255,255,255,.85); text-shadow:0 1px 3px rgba(0,0,0,.5);
@@ -76,9 +89,19 @@
 <div id="status">カメラ：オフ</div>
 <div id="clock">--:--</div>
 <div id="note"></div>
+<div id="debug" style="display:none">
+  <canvas id="dbgCanvas" width="320" height="240"></canvas>
+  <div id="dbgText">顔は検出されていません</div>
+  <div class="dbgBtns">
+    <button class="btn" id="calBtn">正面を覚える</button>
+    <button class="btn" id="calResetBtn">基準リセット</button>
+  </div>
+  <div class="dbgHint">緑の枠＝検出した顔、赤い点＝顔の中心。「正面を覚える」で今の顔位置を正面の基準にします</div>
+</div>
 <div id="bar">
   <button class="btn" id="camBtn">カメラ OFF</button>
   <button class="btn main" id="talkBtn">話す</button>
+  <button class="btn" id="dbgBtn">調整</button>
   <button class="btn" id="fsBtn">全画面</button>
 </div>
 <video id="cam" playsinline muted style="display:none"></video>
@@ -93,6 +116,8 @@ Object.values(IMG).forEach(s => { const i = new Image(); i.src = s; });
 let mode = 'idle';           // idle | greet | gaze | sleep
 let camOn = false, detector = null, camStream = null, detectTimer = null;
 let faceSeenAt = 0, faceGoneAt = Date.now(), lastGreetAt = 0, gazeDir = 'base', lastFaceAt = 0, lastCloseSmileAt = 0;
+let basePos = null, lastCx = 0, lastCy = 0, lastTilt = null, debugOn = false;
+try { basePos = JSON.parse(localStorage.getItem('maoBase') || 'null'); } catch (e) { basePos = null; }
 let blinkTimer = null, smileUntil = 0;
 const DIRNAME = { left:'左', base:'正面', right:'右', smile:'笑顔' };
 
@@ -112,8 +137,9 @@ function applyLean() {
   const x = faceLean.x + tiltLean.x, y = faceLean.y + tiltLean.y, r = faceLean.r + tiltLean.r;
   lean.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + r.toFixed(2) + 'deg)';
 }
-function setLean(cx, cy) {
-  faceLean.x = (cx - 0.5) * 72; faceLean.y = (cy - 0.5) * 34; faceLean.r = (cx - 0.5) * 6;
+function setLean(rx, ry) {
+  const cap = (v, m) => Math.max(-m, Math.min(m, v));
+  faceLean.x = cap(rx * 240, 72); faceLean.y = cap(ry * 170, 34); faceLean.r = cap(rx * 20, 6);
   applyLean();
 }
 function clearLean() { faceLean.x = 0; faceLean.y = 0; faceLean.r = 0; applyLean(); }
@@ -159,7 +185,7 @@ setInterval(() => {
 
 // タップ反応
 $('stage').addEventListener('click', e => {
-  if (e.target.closest('#bar')) return;
+  if (e.target.closest('#bar') || e.target.closest('#debug')) return;
   smileUntil = Date.now() + 1300;
   const wrap = $('mediaWrap'); wrap.classList.remove('bounce'); void wrap.offsetWidth; wrap.classList.add('bounce');
   if (mode === 'gaze' || mode === 'sleep') { setStill('smile'); setTimeout(() => { if (mode === 'gaze') setStill(gazeDir); }, 1300); }
@@ -232,18 +258,20 @@ function detect() {
     const cy = (bb.originY + bb.height/2) / cam.videoHeight;
 
     const wasAbsent = now - faceGoneAt > 20000 && now - faceSeenAt > 20000;
-    faceSeenAt = now; lastFaceAt = now;
-    // 視線ゾーン（ヒステリシス付き）
+    faceSeenAt = now; lastFaceAt = now; lastCx = cx; lastCy = cy;
+    // 基準（キャリブレーション）からのズレで視線を決める
+    const relX = cx - (basePos ? basePos.cx : 0.5), relY = cy - (basePos ? basePos.cy : 0.5);
     let zone = gazeDir;
-    if (gazeDir === 'left')  zone = cx > 0.52 ? (cx > 0.58 ? 'right' : 'base') : 'left';
-    else if (gazeDir === 'right') zone = cx < 0.48 ? (cx < 0.42 ? 'left' : 'base') : 'right';
-    else zone = cx < 0.46 ? 'left' : (cx > 0.54 ? 'right' : 'base');
+    if (gazeDir === 'left')  zone = relX > 0.03 ? (relX > 0.09 ? 'right' : 'base') : 'left';
+    else if (gazeDir === 'right') zone = relX < -0.03 ? (relX < -0.09 ? 'left' : 'base') : 'right';
+    else zone = relX < -0.055 ? 'left' : (relX > 0.055 ? 'right' : 'base');
     gazeDir = zone;
+    if (debugOn) drawDebug(cx, cy, bb, relX, relY);
     if (mode === 'sleep') goGreet();
     else if (wasAbsent && mode !== 'greet' && now - lastGreetAt > 30000) goGreet();
     else if (mode === 'idle') goGaze();
     if (mode === 'gaze') {
-      setLean(cx, cy);
+      setLean(relX, relY);
       if (now > smileUntil) setStill(gazeDir);
       statusEl.textContent = 'カメラ：見ています（' + DIRNAME[gazeDir] + '）';
     }
@@ -252,14 +280,60 @@ function detect() {
     if (!inGrace) {
       if (now - faceSeenAt > 2500 && faceGoneAt < faceSeenAt) { faceGoneAt = faceSeenAt; clearLean(); }
       if (mode === 'gaze') statusEl.textContent = 'カメラ：オン（顔なし）';
+      if (debugOn) drawDebug(0, 0, null, 0, 0);
     }
   }
 }
+
+// 調整モード：カメラ映像・検出枠・数値の表示
+function drawDebug(cx, cy, bb, relX, relY) {
+  const cam = $('cam'), cvs = $('dbgCanvas'), ctx = cvs.getContext('2d');
+  const W = cvs.width, H = cvs.height;
+  ctx.save(); ctx.scale(-1, 1); ctx.translate(-W, 0);
+  try { ctx.drawImage(cam, 0, 0, W, H); } catch (e) {}
+  ctx.restore();
+  let txt;
+  if (bb) {
+    const sx = W / cam.videoWidth, sy = H / cam.videoHeight;
+    ctx.strokeStyle = '#37e08b'; ctx.lineWidth = 2;
+    ctx.strokeRect(W - (bb.originX + bb.width) * sx, bb.originY * sy, bb.width * sx, bb.height * sy);
+    ctx.fillStyle = '#ff5470'; ctx.beginPath(); ctx.arc(W - cx * W, cy * H, 4, 0, 7); ctx.fill();
+    txt = '顔の中心：左右 ' + Math.round(cx * 100) + '% ／ 上下 ' + Math.round(cy * 100) + '%\n'
+        + '顔の大きさ：幅 ' + Math.round(bb.width / cam.videoWidth * 100) + '%（小さいほど遠い）\n'
+        + '基準とのズレ：左右 ' + (relX >= 0 ? '+' : '') + Math.round(relX * 100) + ' ／ 上下 ' + (relY >= 0 ? '+' : '') + Math.round(relY * 100) + '\n'
+        + '基準：' + (basePos ? '設定あり（左右 ' + Math.round(basePos.cx * 100) + '% ／ 上下 ' + Math.round(basePos.cy * 100) + '%）' : '画面の中心');
+  } else {
+    txt = '顔は検出されていません';
+  }
+  txt += '\n端末の傾き：' + (lastTilt ? '左右 ' + Math.round(lastTilt.g) + '° ／ 前後 ' + Math.round(lastTilt.b) + '°' : '未取得');
+  $('dbgText').textContent = txt;
+}
+$('dbgBtn').addEventListener('click', () => {
+  debugOn = !debugOn;
+  $('debug').style.display = debugOn ? 'block' : 'none';
+  $('dbgBtn').classList.toggle('on', debugOn);
+  if (debugOn && !camOn) noteEl.textContent = '調整モードにはカメラ ON が必要です';
+});
+$('calBtn').addEventListener('click', () => {
+  if (Date.now() - lastFaceAt < 3000 && lastFaceAt) {
+    basePos = { cx: lastCx, cy: lastCy };
+    localStorage.setItem('maoBase', JSON.stringify(basePos));
+    noteEl.textContent = '今の顔位置を正面の基準にしました';
+  } else {
+    noteEl.textContent = '顔が検出できていないので覚えられません';
+  }
+});
+$('calResetBtn').addEventListener('click', () => {
+  basePos = null;
+  localStorage.removeItem('maoBase');
+  noteEl.textContent = '基準を画面の中心に戻しました';
+});
 
 // 端末の傾き（ジャイロ）: まおが傾きに合わせて寄る・傾く。急な動きには笑顔で反応
 let tiltBase = null, prevTilt = null;
 function onTilt(e) {
   if (e.gamma === null || e.beta === null) return;
+  lastTilt = { g: e.gamma, b: e.beta };
   if (!tiltBase) { tiltBase = { g: e.gamma, b: e.beta }; prevTilt = { g: e.gamma, b: e.beta }; return; }
   const dg = e.gamma - tiltBase.g, db = e.beta - tiltBase.b;
   const jump = Math.abs(e.gamma - prevTilt.g) + Math.abs(e.beta - prevTilt.b);
