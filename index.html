@@ -31,10 +31,13 @@
   @keyframes bounce { 0%{margin-top:0} 35%{margin-top:-14px} 100%{margin-top:0} }
   #bar {
     position:fixed; left:0; right:0; bottom:0;
-    display:flex; gap:10px; justify-content:center; align-items:center;
+    display:flex; gap:10px; justify-content:center; align-items:center; flex-wrap:wrap;
     padding:14px 12px calc(14px + env(safe-area-inset-bottom));
     background: linear-gradient(180deg, transparent, rgba(10,14,30,.35));
+    transform: translateY(120%); opacity:0; pointer-events:none;
+    transition: transform .25s ease, opacity .25s ease;
   }
+  body.barshow #bar { transform:none; opacity:1; pointer-events:auto; }
   .btn {
     font-size:17px; font-weight:bold; color:#fff;
     background: rgba(30,42,80,.72); border:1px solid rgba(255,255,255,.35);
@@ -192,9 +195,20 @@ setInterval(() => {
   if (mode === 'sleep' && facePresent) goGreet();
 }, 1000);
 
+// 下メニュー：普段は隠し、画面タップで数秒だけ出す
+let barTimer = null;
+function showBar(sec) {
+  document.body.classList.add('barshow');
+  clearTimeout(barTimer);
+  barTimer = setTimeout(() => { if (!debugOn) document.body.classList.remove('barshow'); }, (sec || 4) * 1000);
+}
+showBar(3);
+$('bar').addEventListener('pointerdown', () => showBar());
+
 // タップ反応
 $('stage').addEventListener('click', e => {
   if (e.target.closest('#bar') || e.target.closest('#debug')) return;
+  showBar();
   smileUntil = Date.now() + 1300;
   const wrap = $('mediaWrap'); wrap.classList.remove('bounce'); void wrap.offsetWidth; wrap.classList.add('bounce');
   if (mode === 'gaze' || mode === 'sleep') { setStill('smile'); setTimeout(() => { if (mode === 'gaze') setStill(gazeImg(gazeDir)); }, 1300); }
@@ -340,6 +354,7 @@ $('styleBtn').addEventListener('click', () => {
 });
 syncStyleBtn();
 $('dbgBtn').addEventListener('click', () => {
+  showBar();
   debugOn = !debugOn;
   $('debug').style.display = debugOn ? 'block' : 'none';
   $('dbgBtn').classList.toggle('on', debugOn);
