@@ -265,9 +265,9 @@ function detect() {
     // 基準（キャリブレーション）からのズレで視線を決める
     const relX = (basePos ? basePos.cx : 0.5) - cx, relY = cy - (basePos ? basePos.cy : 0.5); // 左右は鏡像に合わせる
     let zone = gazeDir;
-    if (gazeDir === 'left')  zone = relX > 0.03 ? (relX > 0.09 ? 'right' : 'base') : 'left';
-    else if (gazeDir === 'right') zone = relX < -0.03 ? (relX < -0.09 ? 'left' : 'base') : 'right';
-    else zone = relX < -0.055 ? 'left' : (relX > 0.055 ? 'right' : 'base');
+    if (gazeDir === 'left')  zone = relX > -0.045 ? (relX > 0.13 ? 'right' : 'base') : 'left';
+    else if (gazeDir === 'right') zone = relX < 0.045 ? (relX < -0.13 ? 'left' : 'base') : 'right';
+    else zone = relX < -0.09 ? 'left' : (relX > 0.09 ? 'right' : 'base');
     gazeDir = zone;
     if (debugOn) drawDebug(cx, cy, bb, relX, relY);
     if (mode === 'sleep') goGreet();
