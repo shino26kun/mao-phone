@@ -108,7 +108,7 @@ function setStill(name) {
   still.style.display = 'block'; vid.style.display = 'none';
 }
 function setLean(cx, cy) {
-  const tx = (cx - 0.5) * 44, ty = (cy - 0.5) * 26, rot = (cx - 0.5) * 5;
+  const tx = (cx - 0.5) * 72, ty = (cy - 0.5) * 34, rot = (cx - 0.5) * 6;
   lean.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) rotate(' + rot.toFixed(2) + 'deg)';
 }
 function clearLean() { lean.style.transform = ''; }
@@ -230,9 +230,9 @@ function detect() {
     faceSeenAt = now;
     // 視線ゾーン（ヒステリシス付き）
     let zone = gazeDir;
-    if (gazeDir === 'left')  zone = cx > 0.50 ? (cx > 0.60 ? 'right' : 'base') : 'left';
-    else if (gazeDir === 'right') zone = cx < 0.50 ? (cx < 0.40 ? 'left' : 'base') : 'right';
-    else zone = cx < 0.44 ? 'left' : (cx > 0.56 ? 'right' : 'base');
+    if (gazeDir === 'left')  zone = cx > 0.52 ? (cx > 0.58 ? 'right' : 'base') : 'left';
+    else if (gazeDir === 'right') zone = cx < 0.48 ? (cx < 0.42 ? 'left' : 'base') : 'right';
+    else zone = cx < 0.46 ? 'left' : (cx > 0.54 ? 'right' : 'base');
     gazeDir = close ? 'smile' : zone;
     if (mode === 'sleep') goGreet();
     else if (wasAbsent && mode !== 'greet' && now - lastGreetAt > 30000) goGreet();
