@@ -10,7 +10,7 @@
   html, body { height:100%; overflow:hidden; }
   body {
     font-family: sans-serif;
-    background: linear-gradient(180deg, #fdf3f7 0%, #e8f0fe 55%, #dbe7fb 100%);
+    background: linear-gradient(180deg, #fcfdfe 0%, #f2f6fc 60%, #e8f0fa 100%);
     transition: background 2s;
     user-select:none; -webkit-user-select:none;
     touch-action: manipulation;
@@ -20,10 +20,10 @@
   #mediaWrap {
     position:absolute; left:50%; top:50%;
     transform: translate(-50%,-50%);
-    height:100%; aspect-ratio: 1152/2048;
-    max-width:100%;
+    width: min(100vw, 56.25vh);
+    height: min(177.78vw, 100vh);
   }
-  body.land #mediaWrap { height:190%; top:0; transform: translate(-50%,0); }
+  body.land #mediaWrap { width:100vw; height:177.78vw; top:0; transform: translate(-50%,0); }
   #lean { position:absolute; inset:0; transition: transform .3s ease-out; will-change: transform; }
   #lean video, #lean img {
     position:absolute; inset:0; width:100%; height:100%;
@@ -230,7 +230,7 @@ function detect() {
     const bb = dets[0].boundingBox;
     const cx = (bb.originX + bb.width/2) / cam.videoWidth;
     const cy = (bb.originY + bb.height/2) / cam.videoHeight;
-    const close = (bb.width / cam.videoWidth) > 0.42;
+    const close = (bb.width / cam.videoWidth) > 0.50;
     const wasAbsent = now - faceGoneAt > 20000 && now - faceSeenAt > 20000;
     faceSeenAt = now; lastFaceAt = now;
     // 視線ゾーン（ヒステリシス付き）
