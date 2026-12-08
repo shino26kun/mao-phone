@@ -355,18 +355,8 @@ function onTilt(e) {
   if (e.gamma === null || e.beta === null) return;
   lastTilt = { g: e.gamma, b: e.beta };
   if (!tiltBase) { tiltBase = { g: e.gamma, b: e.beta }; prevTilt = { g: e.gamma, b: e.beta }; return; }
-  const dg = e.gamma - tiltBase.g, db = e.beta - tiltBase.b;
-  const jump = Math.abs(e.gamma - prevTilt.g) + Math.abs(e.beta - prevTilt.b);
   prevTilt = { g: e.gamma, b: e.beta };
-  tiltLean.x = Math.max(-38, Math.min(38, dg * 1.5));
-  tiltLean.y = Math.max(-22, Math.min(22, db * 0.9));
-  tiltLean.r = Math.max(-5, Math.min(5, dg * 0.18));
-  applyLean();
-  if (jump > 34 && Date.now() > smileUntil) {
-    smileUntil = Date.now() + 1200;
-    const wrap = $('mediaWrap'); wrap.classList.remove('bounce'); void wrap.offsetWidth; wrap.classList.add('bounce');
-    if (mode === 'gaze') { setStill('smile'); setTimeout(() => { if (mode === 'gaze') setStill(gazeDir); }, 1200); }
-  }
+  // 傾き連動は無効（shinoの指示 2026-12-08：調整の邪魔になるため）。数値表示だけ残す
 }
 if (window.DeviceOrientationEvent) {
   if (typeof DeviceOrientationEvent.requestPermission === 'function') {
