@@ -146,9 +146,8 @@ function applyLean() {
   lean.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + r.toFixed(2) + 'deg)';
 }
 function setLean(rx, ry) {
-  const cap = (v, m) => Math.max(-m, Math.min(m, v));
-  faceLean.x = cap(rx * 240, 72); faceLean.y = cap(ry * 170, 34); faceLean.r = cap(rx * 20, 6);
-  applyLean();
+  // 画像の揺れ（寄り・傾き）は無効（shinoの指示 2026-12-08：携帯を動かすと揺れるため）
+  if (faceLean.x || faceLean.y || faceLean.r) { faceLean.x = 0; faceLean.y = 0; faceLean.r = 0; applyLean(); }
 }
 function clearLean() { faceLean.x = 0; faceLean.y = 0; faceLean.r = 0; applyLean(); }
 function updateClock() {
