@@ -109,8 +109,9 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const IMG = { base:'mao_base.webp?v=14', blink:'mao_blink.webp?v=14', smile:'mao_smile.webp?v=14',
-              left:'mao_gaze_left.webp?v=14', right:'mao_gaze_right.webp?v=14' };
+const IMG = { base:'mao_base.webp?v=16', blink:'mao_blink.webp?v=16', smile:'mao_smile.webp?v=16',
+              left:'mao_gaze_left.webp?v=16', right:'mao_gaze_right.webp?v=16',
+              up:'mao_gaze_up.webp?v=16', down:'mao_gaze_down.webp?v=16' };
 Object.values(IMG).forEach(s => { const i = new Image(); i.src = s; });
 
 let mode = 'idle';           // idle | greet | gaze | sleep
@@ -120,7 +121,7 @@ let basePos = null, lastCx = 0, lastCy = 0, lastTilt = null, debugOn = false;
 let lastError = '', detectCount = 0, lastDrawAt = 0;
 try { basePos = JSON.parse(localStorage.getItem('maoBase') || 'null'); } catch (e) { basePos = null; }
 let blinkTimer = null, smileUntil = 0;
-const DIRNAME = { left:'左', base:'正面', right:'右', smile:'笑顔' };
+const DIRNAME = { left:'左', base:'正面', right:'右', smile:'笑顔', up:'上', down:'下' };
 
 function isNight() { const h = new Date().getHours(); return h >= 23 || h < 6; }
 function setVideo(name, loop) {
@@ -164,7 +165,7 @@ function goGaze() { mode = 'gaze'; document.body.classList.remove('sleeping'); s
 function scheduleBlink() {
   clearTimeout(blinkTimer);
   blinkTimer = setTimeout(() => {
-    if (mode === 'gaze' && Date.now() > smileUntil) {
+    if (mode === 'gaze' && Date.now() > smileUntil && gazeDir !== 'up' && gazeDir !== 'down') {
       setStill('blink');
       setTimeout(() => { if (mode === 'gaze' && Date.now() > smileUntil) setStill(gazeDir); }, 160);
     }
@@ -264,10 +265,17 @@ function detect() {
     faceSeenAt = now; lastFaceAt = now; lastCx = cx; lastCy = cy;
     // 基準（キャリブレーション）からのズレで視線を決める
     const relX = (basePos ? basePos.cx : 0.5) - cx, relY = cy - (basePos ? basePos.cy : 0.5); // 左右は鏡像に合わせる
-    let zone = gazeDir;
-    if (gazeDir === 'left')  zone = relX > -0.045 ? (relX > 0.13 ? 'right' : 'base') : 'left';
-    else if (gazeDir === 'right') zone = relX < 0.045 ? (relX < -0.13 ? 'left' : 'base') : 'right';
-    else zone = relX < -0.09 ? 'left' : (relX > 0.09 ? 'right' : 'base');
+    const hCur = (gazeDir === 'left' || gazeDir === 'right') ? gazeDir : 'base';
+    let hZone;
+    if (hCur === 'left')  hZone = relX > -0.045 ? (relX > 0.13 ? 'right' : 'base') : 'left';
+    else if (hCur === 'right') hZone = relX < 0.045 ? (relX < -0.13 ? 'left' : 'base') : 'right';
+    else hZone = relX < -0.09 ? 'left' : (relX > 0.09 ? 'right' : 'base');
+    let zone;
+    if (gazeDir === 'up') zone = relY > -0.04 ? (relY > 0.09 ? 'down' : hZone) : 'up';
+    else if (gazeDir === 'down') zone = relY < 0.05 ? (relY < -0.08 ? 'up' : hZone) : 'down';
+    else if (relY < -0.08) zone = 'up';
+    else if (relY > 0.09) zone = 'down';
+    else zone = hZone;
     gazeDir = zone;
     if (debugOn) drawDebug(cx, cy, bb, relX, relY);
     if (mode === 'sleep') goGreet();
