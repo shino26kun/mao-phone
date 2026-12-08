@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2440">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>まお</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -51,6 +56,24 @@
     font-size:13px; color:#fff; background:rgba(20,28,55,.55);
     padding:5px 12px; border-radius:999px;
   }
+  #love {
+    position:fixed; top:calc(48px + env(safe-area-inset-top)); left:12px;
+    font-size:13px; color:#fff; background:rgba(20,28,55,.55);
+    padding:5px 12px; border-radius:999px;
+  }
+  #bubble {
+    position:fixed; top:15%; left:50%; transform:translateX(-50%);
+    background:rgba(255,255,255,.94); color:#24304f;
+    font-size:16px; padding:10px 20px; border-radius:18px;
+    max-width:86vw; text-align:center; line-height:1.5;
+    opacity:0; transition:opacity .3s; pointer-events:none; z-index:4;
+    box-shadow:0 4px 18px rgba(10,16,40,.25);
+  }
+  .heart {
+    position:fixed; color:#ff6b9d; font-size:22px; pointer-events:none; z-index:6;
+    animation: heartUp 1.2s ease-out forwards;
+  }
+  @keyframes heartUp { to { transform: translateY(-76px) scale(1.3) rotate(-8deg); opacity:0; } }
   #clock {
     position:fixed; top:calc(10px + env(safe-area-inset-top)); right:12px;
     font-size:20px; font-weight:bold; color:#fff; background:rgba(20,28,55,.55);
@@ -85,6 +108,8 @@
   <div id="dim"></div>
 </div>
 <div id="status">カメラ：オフ</div>
+<div id="love">♥ 0</div>
+<div id="bubble"></div>
 <div id="clock">--:--</div>
 <div id="note"></div>
 <div id="debug" style="display:none">
@@ -93,6 +118,7 @@
   <div class="dbgBtns">
     <button class="btn" id="calBtn">正面を覚える</button>
     <button class="btn" id="calResetBtn">基準リセット</button>
+    <button class="btn" id="darkBtn">暗所テスト</button>
   </div>
   <div class="dbgHint">緑の枠＝検出した顔、赤い点＝顔の中心。「正面を覚える」で今の顔位置を正面の基準にします</div>
 </div>
@@ -101,6 +127,7 @@
   <button class="btn main" id="talkBtn">話す</button>
   <button class="btn" id="styleBtn">視線：顔</button>
   <button class="btn" id="dbgBtn">調整</button>
+  <button class="btn" id="sleepBtn">おやすみ</button>
   <button class="btn" id="fsBtn">全画面</button>
 </div>
 <video id="cam" playsinline muted style="display:none"></video>
@@ -130,6 +157,35 @@ let camOn = false, detector = null, camStream = null, detectTimer = null;
 let faceSeenAt = 0, faceGoneAt = Date.now(), lastGreetAt = 0, gazeDir = 'base', lastFaceAt = 0, lastCloseSmileAt = 0;
 let basePos = null, lastCx = 0, lastCy = 0, lastTilt = null, debugOn = false;
 let nextBreakAt = Date.now() + 50000, breakFlip = false;
+let drowsyTimer = null, nextLineAt = Date.now() + 45000;
+let love = parseInt(localStorage.getItem('maoLove') || '0', 10) || 0;
+const LINES = {
+  idle: ['今日もいい日だといいね', '何かあったら「話す」で呼んで', 'のんびり待機中…', '水分とった？', '少し休憩したら？'],
+  happy: ['んふふ', 'ありがとう', 'そこ、気持ちいい…', 'えへへ', 'もっと撫でていいよ'],
+  sleepTalk: ['むにゃ…', 'あと5分…', 'すやぁ…', 'zzz…'],
+  drowsy: ['ねむい…', 'ふあぁ…', '目がとじそう…']
+};
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+let bubbleTimer = null;
+function say(text, sec) {
+  const b = $('bubble');
+  b.textContent = text; b.style.opacity = '1';
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => { b.style.opacity = '0'; }, (sec || 3.5) * 1000);
+}
+function addLove(n) {
+  love += n;
+  localStorage.setItem('maoLove', String(love));
+  $('love').textContent = '♥ ' + love;
+}
+$('love').textContent = '♥ ' + love;
+function greetLine() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 10) return 'おはよう';
+  if (h >= 10 && h < 17) return 'こんにちは';
+  if (h >= 17 && h < 23) return 'おかえり';
+  return 'こんばんは';
+}
 let lastError = '', detectCount = 0, lastDrawAt = 0;
 try { basePos = JSON.parse(localStorage.getItem('maoBase') || 'null'); } catch (e) { basePos = null; }
 let blinkTimer = null, smileUntil = 0;
@@ -165,8 +221,25 @@ function updateClock() {
 setInterval(updateClock, 10000); updateClock();
 addEventListener('resize', updateClock);
 
-function goSleep() { if (mode !== 'sleep') { mode = 'sleep'; clearLean(); setVideo('sleep.mp4', true); document.body.classList.add('sleeping'); } }
-function goIdle() { mode = 'idle'; clearLean(); setVideo('idle.mp4', true); document.body.classList.remove('sleeping'); }
+function goSleep() { if (mode !== 'sleep') { mode = 'sleep'; clearTimeout(drowsyTimer); clearLean(); setVideo('sleep.mp4', true); document.body.classList.add('sleeping'); } }
+function goIdle() { mode = 'idle'; clearTimeout(drowsyTimer); clearLean(); setVideo('idle.mp4', true); document.body.classList.remove('sleeping'); }
+function goDrowsy() {
+  if (mode === 'sleep' || mode === 'drowsy') return;
+  mode = 'drowsy';
+  document.body.classList.remove('sleeping');
+  setStill('blink'); say(pick(LINES.drowsy), 4);
+  clearTimeout(drowsyTimer);
+  drowsyTimer = setTimeout(() => { if (mode === 'drowsy') goSleep(); }, 45000);
+}
+function wakeUp() {
+  clearTimeout(drowsyTimer);
+  document.body.classList.remove('sleeping');
+  if (camOn) goGreet(); else { goIdle(); say(greetLine()); }
+}
+function sleepyTap() {
+  setStill('blink'); say(pick(LINES.sleepTalk), 2.5);
+  setTimeout(() => { if (mode === 'sleep') setVideo('sleep.mp4', true); }, 2500);
+}
 function doBreak() {
   mode = 'break';
   breakFlip = !breakFlip;
@@ -176,11 +249,12 @@ function doBreak() {
   setTimeout(back, 12000);
 }
 function goGreet() {
-  mode = 'greet'; lastGreetAt = Date.now(); document.body.classList.remove('sleeping');
+  mode = 'greet'; lastGreetAt = Date.now(); clearTimeout(drowsyTimer); document.body.classList.remove('sleeping');
+  say(greetLine());
   setVideo('greet.mp4', false);
   setTimeout(() => { if (mode === 'greet') goGaze(); }, 6000);
 }
-function goGaze() { mode = 'gaze'; document.body.classList.remove('sleeping'); setStill(gazeImg(gazeDir)); scheduleBlink(); }
+function goGaze() { mode = 'gaze'; clearTimeout(drowsyTimer); document.body.classList.remove('sleeping'); setStill(gazeImg(gazeDir)); scheduleBlink(); }
 function scheduleBlink() {
   clearTimeout(blinkTimer);
   blinkTimer = setTimeout(() => {
@@ -197,11 +271,16 @@ setInterval(() => {
   const now = Date.now();
   const facePresent = camOn && (now - faceSeenAt < 4500);
   if (mode === 'gaze' && !facePresent && now - faceGoneAt > 60000) goIdle();
-  if (mode !== 'sleep' && mode !== 'greet' && mode !== 'break') {
+  if (mode !== 'sleep' && mode !== 'greet' && mode !== 'break' && mode !== 'drowsy') {
     if ((isNight() && !facePresent && now - Math.max(faceGoneAt, lastGreetAt) > 5*60000) ||
-        (now - faceGoneAt > 10*60000 && !facePresent)) goSleep();
+        (now - faceGoneAt > 10*60000 && !facePresent)) goDrowsy();
   }
   if (mode === 'idle' && !isNight() && now > nextBreakAt) doBreak();
+  if ((mode === 'idle' || mode === 'gaze') && !isNight() && now > nextLineAt) {
+    say(pick(LINES.idle), 4);
+    nextLineAt = now + 60000 + Math.random() * 60000;
+  }
+  $('sleepBtn').textContent = (mode === 'sleep' || mode === 'drowsy') ? '起こす' : 'おやすみ';
   if (mode === 'sleep' && facePresent) goGreet();
 }, 1000);
 
@@ -219,11 +298,53 @@ $('bar').addEventListener('pointerdown', () => showBar());
 $('stage').addEventListener('click', e => {
   if (e.target.closest('#bar') || e.target.closest('#debug')) return;
   showBar();
+  if (mode === 'sleep') { sleepyTap(); return; }
   smileUntil = Date.now() + 1300;
   const wrap = $('mediaWrap'); wrap.classList.remove('bounce'); void wrap.offsetWidth; wrap.classList.add('bounce');
-  if (mode === 'gaze' || mode === 'sleep') { setStill('smile'); setTimeout(() => { if (mode === 'gaze') setStill(gazeImg(gazeDir)); }, 1300); }
-  if (mode === 'sleep') goIdle();
+  if (mode === 'gaze') { setStill('smile'); setTimeout(() => { if (mode === 'gaze') setStill(gazeImg(gazeDir)); }, 1300); }
 });
+
+// 撫でる（ドラッグ）反応
+let pet = null;
+$('stage').addEventListener('pointerdown', e => {
+  if (e.target.closest('#bar') || e.target.closest('#debug')) return;
+  pet = { d: 0, x: e.clientX, y: e.clientY };
+});
+$('stage').addEventListener('pointermove', e => {
+  if (!pet) return;
+  pet.d += Math.hypot(e.clientX - pet.x, e.clientY - pet.y);
+  pet.x = e.clientX; pet.y = e.clientY;
+  if (pet.d > 260) { pet.d = 0; onPetted(e.clientX, e.clientY); }
+});
+addEventListener('pointerup', () => { pet = null; });
+function spawnHearts(x, y) {
+  for (let i = 0; i < 5; i++) {
+    const s = document.createElement('span');
+    s.className = 'heart'; s.textContent = '♥';
+    s.style.left = (x - 10 + (Math.random() * 56 - 28)) + 'px';
+    s.style.top = (y - 14 + (Math.random() * 30 - 15)) + 'px';
+    s.style.fontSize = (17 + Math.random() * 12) + 'px';
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 1250);
+  }
+}
+function onPetted(x, y) {
+  if (mode === 'sleep') { sleepyTap(); return; }
+  if (mode !== 'gaze' && mode !== 'idle' && mode !== 'drowsy') return;
+  addLove(1);
+  smileUntil = Date.now() + 1600;
+  spawnHearts(x, y);
+  say(pick(LINES.happy));
+  if (mode === 'idle') {
+    setStill('smile');
+    setTimeout(() => { if (mode === 'idle') setVideo('idle.mp4', true); }, 1600);
+  } else if (mode === 'drowsy') {
+    setStill('smile');
+    setTimeout(() => { if (mode === 'drowsy') setStill('blink'); }, 1600);
+  } else {
+    setStill('smile');
+  }
+}
 
 // ボタン
 $('talkBtn').addEventListener('click', () => { location.href = 'https://muse.ai'; });
@@ -232,6 +353,15 @@ $('fsBtn').addEventListener('click', () => {
   else document.documentElement.requestFullscreen().catch(()=>{});
 });
 $('camBtn').addEventListener('click', () => { camOn ? stopCam() : startCam(); });
+$('sleepBtn').addEventListener('click', () => {
+  if (mode === 'sleep' || mode === 'drowsy') {
+    suppressDarkUntil = Date.now() + 10 * 60000;
+    darkSleep = false; darkSince = 0;
+    wakeUp();
+  } else {
+    goSleep();
+  }
+});
 
 // Wake Lock
 let wakeLock = null;
@@ -311,7 +441,7 @@ function detect() {
     if (debugOn) drawDebug(cx, cy, bb, relX, relY);
     if (mode === 'sleep') goGreet();
     else if (wasAbsent && mode !== 'greet' && now - lastGreetAt > 30000) goGreet();
-    else if (mode === 'idle') goGaze();
+    else if (mode === 'idle' || mode === 'drowsy') goGaze();
     if (mode === 'gaze') {
       setLean(relX, relY);
       if (now > smileUntil) setStill(gazeImg(gazeDir));
@@ -353,6 +483,7 @@ function drawDebug(cx, cy, bb, relX, relY) {
        + ' ／ 検出器：' + (detector ? '読込済み' : '未読込')
        + ' ／ 検出回数：' + detectCount;
   txt += '\nエラー：' + (lastError || 'なし');
+  txt += '\n明るさ：' + (bright >= 0 ? bright + '（35未満で暗所判定）' : '—（カメラオフ）') + ' ／ 好感度：♥' + love;
   $('dbgText').textContent = txt;
 }
 function syncStyleBtn() { $('styleBtn').textContent = gazeStyle === 'eye' ? '視線：目' : '視線：顔'; }
@@ -396,6 +527,39 @@ $('calResetBtn').addEventListener('click', () => {
   localStorage.removeItem('maoBase');
   noteEl.textContent = '基準を画面の中心に戻しました';
 });
+$('darkBtn').addEventListener('click', () => {
+  testDark = !testDark;
+  $('darkBtn').classList.toggle('on', testDark);
+  noteEl.textContent = testDark ? '暗所テスト中（明るさ8で固定）' : '暗所テスト終了';
+});
+
+// 明るさ判定（カメラ映像の平均輝度。暗所が続けば眠り、明るさが戻れば起きる）
+const bCanvas = document.createElement('canvas');
+bCanvas.width = 16; bCanvas.height = 16;
+let bright = -1, darkSince = 0, lightSince = 0, darkSleep = false, suppressDarkUntil = 0, testDark = false;
+setInterval(() => {
+  if (!camOn) { bright = -1; darkSince = 0; lightSince = 0; return; }
+  const cam = $('cam');
+  if (cam.readyState < 2) return;
+  const ctx = bCanvas.getContext('2d', { willReadFrequently: true });
+  try { ctx.drawImage(cam, 0, 0, 16, 16); } catch (e) { return; }
+  const d = ctx.getImageData(0, 0, 16, 16).data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+  bright = testDark ? 8 : Math.round(sum / 256);
+  const now = Date.now();
+  if (bright < 35) { if (!darkSince) darkSince = now; lightSince = 0; }
+  else if (bright > 60) { if (!lightSince) lightSince = now; darkSince = 0; }
+  else { darkSince = 0; lightSince = 0; }
+  if (darkSince && now - darkSince > 5000 && now > suppressDarkUntil && mode !== 'sleep' && mode !== 'drowsy') {
+    darkSleep = true; goDrowsy();
+  }
+  if (darkSleep && lightSince && now - lightSince > 3000) {
+    darkSleep = false; darkSince = 0; lightSince = 0; wakeUp();
+  }
+}, 1000);
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // 端末の傾き（ジャイロ）: まおが傾きに合わせて寄る・傾く。急な動きには笑顔で反応
 let tiltBase = null, prevTilt = null;
