@@ -143,7 +143,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '32';
+const CHARV = '33';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
@@ -180,10 +180,19 @@ let camOn = false, detector = null, camStream = null, detectTimer = null;
 let faceSeenAt = 0, faceGoneAt = Date.now(), lastGreetAt = 0, gazeDir = 'base', lastFaceAt = 0, lastCloseSmileAt = 0;
 let basePos = null, lastCx = 0, lastCy = 0, lastTilt = null, debugOn = false;
 let nextBreakAt = Date.now() + 50000, breakFlip = false;
-let drowsyTimer = null, nextLineAt = Date.now() + 45000;
+let drowsyTimer = null, nextLineAt = Date.now() + 45000, lastIdleLine = '';
 let love = parseInt(localStorage.getItem('maoLove') || '0', 10) || 0;
 const LINES = {
-  idle: ['今日もいい日だといいね', 'いつも見守ってるよ', 'のんびり待機中…', '水分とった？', '少し休憩したら？'],
+  idle: ['今日もいい日だといいね', 'いつも見守ってるよ', 'のんびり待機中…', '水分とった？', '少し休憩したら？',
+    '肩の力、抜いてね', '深呼吸しよ？', '窓の外、晴れてるかな', 'おなかすいてない？', 'そろそろ伸びをしよ',
+    '目、疲れてない？', '温かい飲み物がほしいね', '今日の予定は順調？', '無理しないでね', 'いい風が吹くといいね',
+    'お部屋の空気、入れ替えた？', '姿勢、まっすぐだよ', '一息つく時間も大事だよ', 'おやつの時間にしよ？', '今日もおつかれさま',
+    '明日の天気、気になるね', '洗濯物、取り込んだ？', '植物に水やりした？', '音楽でも聴く？', 'ちょっと背伸びしよ',
+    'お手洗い行ってきた？', '部屋の明るさ、ちょうどいい？', '静かな時間もいいね', '今日はどんな日だった？', 'いいことあるといいね',
+    'お茶の時間にしよっか', '手、洗った？', 'スマホの見すぎに注意だよ', 'ぐっすり眠れるといいね', 'お風呂、気持ちいいだろうね',
+    '明日の準備はできた？', 'たまにはぼーっとしよ', 'くしゃみ、大丈夫？', 'お散歩日和だといいね', 'いい夢見てね…って、まだ早いか',
+    '今日のごはん、何かな', 'お買い物リスト、作った？', 'メール、返し忘れてない？', 'カレンダー、確認した？', 'そろそろ一区切りつけよ？',
+    '頑張ってるの、知ってるよ', 'たまには自分をほめてね', 'ゆっくり時間が流れてるね', 'ここにいるから、安心してね', 'そろそろお茶いれよっか'],
   happy: ['んふふ', 'ありがとう', 'そこ、気持ちいい…', 'えへへ', 'もっと撫でていいよ'],
   sleepTalk: ['むにゃ…', 'あと5分…', 'すやぁ…', 'zzz…'],
   drowsy: ['ねむい…', 'ふあぁ…', '目がとじそう…']
@@ -358,7 +367,9 @@ setInterval(() => {
   if (mode === 'idle' && !isNight() && now > nextBreakAt) doBreak();
   if (mode === 'idle' && !isNight() && now > nextSmartAt) doSmart();
   if ((mode === 'idle' || mode === 'gaze') && !isNight() && now > nextLineAt) {
-    say(pick(LINES.idle), 4);
+    let li; do { li = pick(LINES.idle); } while (li === lastIdleLine);
+    lastIdleLine = li;
+    say(li, 4);
     nextLineAt = now + 60000 + Math.random() * 60000;
   }
   $('sleepBtn').textContent = (mode === 'sleep' || mode === 'drowsy') ? '起こす' : 'おやすみ';
