@@ -62,7 +62,7 @@
     padding:5px 12px; border-radius:999px;
   }
   #bubble {
-    position:fixed; top:15%; left:50%; transform:translateX(-50%);
+    position:fixed; bottom:118px; left:50%; transform:translateX(-50%);
     background:rgba(255,255,255,.94); color:#24304f;
     font-size:16px; padding:10px 20px; border-radius:18px;
     max-width:86vw; text-align:center; line-height:1.5;
@@ -138,13 +138,13 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '27';
+const CHARV = '28';
 const CHARS = {
   mao: { name: 'まお',
-    img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp' },
+    img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
     vid: { idle:'idle.mp4', greet:'greet.mp4', sleep:'sleep.mp4', look:'break_look.mp4' } },
   luna: { name: 'ルナ',
-    img: { base:'chars/luna/base.webp', blink:'chars/luna/blink.webp', smile:'chars/luna/smile.webp', left:'chars/luna/gaze_left.webp', right:'chars/luna/gaze_right.webp', up:'chars/luna/gaze_up.webp', down:'chars/luna/gaze_down.webp', leftEye:'chars/luna/gaze_left_eye.webp', rightEye:'chars/luna/gaze_right_eye.webp', upEye:'chars/luna/gaze_up_eye.webp', downEye:'chars/luna/gaze_down_eye.webp', pose1:'chars/luna/pose1.webp', pose2:'chars/luna/pose2.webp', pose3:'chars/luna/pose3.webp', pose4:'chars/luna/pose4.webp', pose5:'chars/luna/pose5.webp' },
+    img: { base:'chars/luna/base.webp', blink:'chars/luna/blink.webp', smile:'chars/luna/smile.webp', left:'chars/luna/gaze_left.webp', right:'chars/luna/gaze_right.webp', up:'chars/luna/gaze_up.webp', down:'chars/luna/gaze_down.webp', leftEye:'chars/luna/gaze_left_eye.webp', rightEye:'chars/luna/gaze_right_eye.webp', upEye:'chars/luna/gaze_up_eye.webp', downEye:'chars/luna/gaze_down_eye.webp', pose1:'chars/luna/pose1.webp', pose2:'chars/luna/pose2.webp', pose3:'chars/luna/pose3.webp', pose4:'chars/luna/pose4.webp', pose5:'chars/luna/pose5.webp', pose6:'chars/luna/pose6.webp', pose7:'chars/luna/pose7.webp' },
     vid: { idle:'chars/luna/idle.mp4', greet:'chars/luna/greet.mp4', sleep:'chars/luna/sleep.mp4', look:'chars/luna/break_look.mp4' } }
 };
 let charId = localStorage.getItem('maoChar') || 'mao';
@@ -275,6 +275,41 @@ function doBreak() {
   vid.addEventListener('ended', back, { once: true });
   setTimeout(back, 12000);
 }
+// スマートホーム反応：ホームディスプレイ中継から室内温湿度・加湿器状態を取り、
+// 専用ポーズ＋吹き出しで一方的に知らせる（会話・操作はなし）
+const HOME_URL = 'https://script.google.com/macros/s/AKfycbxt-mKe76Ep7gF1Cqvv8UC0b8L4DIElueObqHuwIOv_C4dyrUsJXxLYVbEUq7EHJjlZ/exec?mode=indoor';
+let homeData = null, nextSmartAt = Date.now() + 90000;
+function fetchHome() {
+  fetch(HOME_URL).then(r => r.json()).then(j => {
+    if (j && (typeof j.humidity === 'number' || typeof j.temperature === 'number')) {
+      homeData = { t: j.temperature, h: j.humidity, hum: j.hum || null, at: Date.now() };
+    }
+  }).catch(() => {});
+}
+setTimeout(fetchHome, 8000);
+setInterval(fetchHome, 5 * 60000);
+function smartReaction() {
+  if (!homeData || Date.now() - homeData.at > 15 * 60000) return null;
+  const t = homeData.t, h = homeData.h, hum = homeData.hum;
+  const T = (typeof t === 'number') ? Math.round(t * 10) / 10 : null;
+  if (typeof h === 'number' && h >= 70) return { pose: 'pose6', line: 'じめじめしてる…湿度' + h + '%、結露に気をつけて' };
+  if (typeof h === 'number' && h <= 30) return { pose: 'pose6', line: 'カラカラに乾いてるよ…湿度' + h + '%しかない' };
+  if (hum && hum.running) return { pose: 'pose7', line: '加湿器うごいてるよ、うるおい中…' + (hum.watts ? '（' + Math.round(hum.watts) + 'W）' : '') };
+  if (typeof h === 'number' && h <= 45) return { pose: 'pose6', line: '少し乾燥してきたかも（湿度' + h + '%）' };
+  if (T !== null && T >= 28) return { pose: 'pose6', line: '暑いね…' + T + '℃あるよ。水分とってね' };
+  if (T !== null && T <= 18) return { pose: 'pose6', line: '冷えてきたね（' + T + '℃）' };
+  if (T !== null && typeof h === 'number') return { pose: 'pose6', line: 'お部屋は ' + T + '℃・湿度' + h + '%、快適だよ' };
+  return null;
+}
+function doSmart() {
+  const r = smartReaction();
+  if (!r) { nextSmartAt = Date.now() + 60000; return; }
+  mode = 'smart';
+  setStill(r.pose);
+  say(r.line, 8);
+  setTimeout(() => { if (mode === 'smart') goIdle(); }, 9000);
+  nextSmartAt = Date.now() + (6 + Math.random() * 5) * 60000;
+}
 function goGreet() {
   mode = 'greet'; lastGreetAt = Date.now(); clearTimeout(drowsyTimer); document.body.classList.remove('sleeping');
   say(greetLine());
@@ -298,11 +333,12 @@ setInterval(() => {
   const now = Date.now();
   const facePresent = camOn && (now - faceSeenAt < 4500);
   if (mode === 'gaze' && !facePresent && now - faceGoneAt > 60000) goIdle();
-  if (mode !== 'sleep' && mode !== 'greet' && mode !== 'break' && mode !== 'drowsy') {
+  if (mode !== 'sleep' && mode !== 'greet' && mode !== 'break' && mode !== 'drowsy' && mode !== 'smart') {
     if ((isNight() && !facePresent && now - Math.max(faceGoneAt, lastGreetAt) > 5*60000) ||
         (now - faceGoneAt > 10*60000 && !facePresent)) goDrowsy();
   }
   if (mode === 'idle' && !isNight() && now > nextBreakAt) doBreak();
+  if (mode === 'idle' && !isNight() && now > nextSmartAt) doSmart();
   if ((mode === 'idle' || mode === 'gaze') && !isNight() && now > nextLineAt) {
     say(pick(LINES.idle), 4);
     nextLineAt = now + 60000 + Math.random() * 60000;
