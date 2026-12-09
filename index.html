@@ -21,7 +21,7 @@
     touch-action: manipulation;
   }
   body.night { background: linear-gradient(180deg, #0d1330 0%, #1b2440 60%, #2a3358 100%); }
-  #stage { position:fixed; inset:0; overflow:hidden; }
+  #stage { position:fixed; inset:0; overflow:hidden; touch-action:none; }
   #mediaWrap { position:absolute; inset:0; }
 
   #lean { position:absolute; inset:0; transition: transform .3s ease-out; will-change: transform; }
@@ -83,8 +83,9 @@
     position:fixed; top:calc(52px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
     background:rgba(12,18,38,.82); border:1px solid rgba(255,255,255,.25); border-radius:14px;
     padding:10px; z-index:5; text-align:center; max-width:92vw;
+    max-height:calc(100dvh - 120px); overflow-y:auto; -webkit-overflow-scrolling:touch;
   }
-  #dbgCanvas { width:320px; max-width:80vw; border-radius:8px; background:#000; }
+  #dbgCanvas { width:256px; max-width:80vw; height:auto; border-radius:8px; background:#000; }
   #dbgText {
     color:#fff; font-size:13px; line-height:1.55; white-space:pre-line;
     text-align:left; margin:8px 2px; font-variant-numeric: tabular-nums;
@@ -113,12 +114,13 @@
 <div id="clock">--:--</div>
 <div id="note"></div>
 <div id="debug" style="display:none">
-  <canvas id="dbgCanvas" width="320" height="240"></canvas>
+  <canvas id="dbgCanvas" width="256" height="192"></canvas>
   <div id="dbgText">顔は検出されていません</div>
   <div class="dbgBtns">
     <button class="btn" id="calBtn">正面を覚える</button>
     <button class="btn" id="calResetBtn">基準リセット</button>
     <button class="btn" id="darkBtn">暗所テスト</button>
+    <button class="btn" id="dbgCloseBtn">閉じる</button>
   </div>
   <div class="dbgHint">緑の枠＝検出した顔、赤い点＝顔の中心。「正面を覚える」で今の顔位置を正面の基準にします</div>
 </div>
@@ -136,7 +138,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '26';
+const CHARV = '27';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp' },
@@ -339,9 +341,10 @@ $('stage').addEventListener('pointermove', e => {
   if (!pet) return;
   pet.d += Math.hypot(e.clientX - pet.x, e.clientY - pet.y);
   pet.x = e.clientX; pet.y = e.clientY;
-  if (pet.d > 260) { pet.d = 0; onPetted(e.clientX, e.clientY); }
+  if (pet.d > 150) { pet.d = 0; onPetted(e.clientX, e.clientY); }
 });
 addEventListener('pointerup', () => { pet = null; });
+addEventListener('pointercancel', () => { pet = null; });
 function spawnHearts(x, y) {
   for (let i = 0; i < 5; i++) {
     const s = document.createElement('span');
@@ -398,14 +401,14 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) keep
 async function startCam() {
   statusEl.textContent = 'カメラ：起動中…';
   try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 }, audio: false });
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } }, audio: false });
     const cam = $('cam'); cam.srcObject = camStream; await cam.play();
     if (!detector) {
       const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
       const fileset = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
       const opts = dg => ({
         baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite', delegate: dg },
-        runningMode: 'VIDEO', minDetectionConfidence: 0.3
+        runningMode: 'VIDEO', minDetectionConfidence: 0.25
       });
       try { detector = await vision.FaceDetector.createFromOptions(fileset, opts('GPU')); }
       catch (e) { detector = await vision.FaceDetector.createFromOptions(fileset, opts('CPU')); }
@@ -415,11 +418,11 @@ async function startCam() {
     $('camBtn').textContent = 'カメラ ON'; $('camBtn').classList.add('on');
     statusEl.textContent = 'カメラ：オン（映像は端末内のみ）';
     noteEl.textContent = '';
-    detectTimer = setInterval(detect, 300);
+    detectTimer = setInterval(detect, 450);
   } catch (e) {
     lastError = 'カメラ起動エラー：' + (e && (e.name || e.message) || e);
     statusEl.textContent = 'カメラ：起動できませんでした';
-    noteEl.textContent = 'カメラの許可が必要です。ブラウザの設定で許可してください。';
+    noteEl.textContent = 'エラー：' + lastError + '（カメラの許可が必要な場合もあります）';
     stopCam(true);
   }
 }
@@ -528,13 +531,14 @@ $('styleBtn').addEventListener('click', () => {
   if (mode === 'gaze') setStill(gazeImg(gazeDir));
 });
 syncStyleBtn();
-$('dbgBtn').addEventListener('click', () => {
-  showBar();
-  debugOn = !debugOn;
-  $('debug').style.display = debugOn ? 'block' : 'none';
-  $('dbgBtn').classList.toggle('on', debugOn);
-  if (debugOn && !camOn) { $('dbgText').textContent = 'カメラを起動しています…'; startCam(); }
-});
+function setDebug(on) {
+  debugOn = on;
+  $('debug').style.display = on ? 'block' : 'none';
+  $('dbgBtn').classList.toggle('on', on);
+  if (on && !camOn) { $('dbgText').textContent = 'カメラを起動しています…'; startCam(); }
+}
+$('dbgBtn').addEventListener('click', () => { showBar(); setDebug(!debugOn); });
+$('dbgCloseBtn').addEventListener('click', () => setDebug(false));
 // 検出が止まっている間も調整画面にはカメラ映像を出す
 setInterval(() => {
   if (debugOn && camOn && Date.now() - lastDrawAt > 700) {
