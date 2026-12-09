@@ -144,7 +144,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '30';
+const CHARV = '31';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
@@ -203,12 +203,17 @@ function addLove(n) {
   $('love').textContent = '♥ ' + love;
 }
 $('love').textContent = '♥ ' + love;
+const GREETINGS = {
+  mao:  { morning: 'おはよう！今日もよろしくね', day: 'こんにちは！待ってたよ', evening: 'おかえり！おつかれさま', night: 'こんばんは。まだ起きてるの？' },
+  luna: { morning: 'おはよう…ふあぁ、まだねむい', day: 'こんにちは。のんびりしよ？', evening: 'おかえりなさい。ほっと一息ついてね', night: 'こんばんは。星がきれいだね' }
+};
 function greetLine() {
   const h = new Date().getHours();
-  if (h >= 5 && h < 10) return 'おはよう';
-  if (h >= 10 && h < 17) return 'こんにちは';
-  if (h >= 17 && h < 23) return 'おかえり';
-  return 'こんばんは';
+  const g = GREETINGS[charId] || GREETINGS.mao;
+  if (h >= 5 && h < 10) return g.morning;
+  if (h >= 10 && h < 17) return g.day;
+  if (h >= 17 && h < 23) return g.evening;
+  return g.night;
 }
 let lastError = '', detectCount = 0, lastDrawAt = 0;
 try { basePos = JSON.parse(localStorage.getItem('maoBase') || 'null'); } catch (e) { basePos = null; }
