@@ -334,8 +334,8 @@ setInterval(() => {
   const facePresent = camOn && (now - faceSeenAt < 4500);
   if (mode === 'gaze' && !facePresent && now - faceGoneAt > 60000) goIdle();
   if (mode !== 'sleep' && mode !== 'greet' && mode !== 'break' && mode !== 'drowsy' && mode !== 'smart') {
-    if ((isNight() && !facePresent && now - Math.max(faceGoneAt, lastGreetAt) > 5*60000) ||
-        (now - faceGoneAt > 10*60000 && !facePresent)) goDrowsy();
+    // 無操作での睡眠は夜間だけ（常時表示なので日中は触らなくても寝ない。2026-12-09 shino 指摘）
+    if (isNight() && !facePresent && now - Math.max(faceGoneAt, lastGreetAt) > 5*60000) goDrowsy();
   }
   if (mode === 'idle' && !isNight() && now > nextBreakAt) doBreak();
   if (mode === 'idle' && !isNight() && now > nextSmartAt) doSmart();
