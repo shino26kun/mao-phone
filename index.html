@@ -144,7 +144,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '29';
+const CHARV = '30';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
@@ -569,9 +569,13 @@ $('charBtn').addEventListener('click', () => {
   localStorage.setItem('maoChar', charId);
   applyChar();
   still.dataset.cur = '';
-  if (mode === 'sleep') setVideo(VID.sleep, true);
-  else goIdle();
-  say(CHARS[charId].name + 'に交代');
+  // 交代したら必ず挨拶する（寝ていたら起きて挨拶。2026-12-10 shino 指示）
+  clearTimeout(drowsyTimer);
+  document.body.classList.remove('sleeping');
+  mode = 'greet';
+  say(greetLine());
+  setVideo(VID.greet, false);
+  setTimeout(() => { if (mode === 'greet') { if (camOn) goGaze(); else goIdle(); } }, 6000);
 });
 function syncStyleBtn() { $('styleBtn').textContent = gazeStyle === 'eye' ? '視線：目' : '視線：顔'; }
 $('styleBtn').addEventListener('click', () => {
