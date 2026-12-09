@@ -61,6 +61,11 @@
     font-size:13px; color:#fff; background:rgba(20,28,55,.55);
     padding:5px 12px; border-radius:999px;
   }
+  #home {
+    position:fixed; bottom:calc(10px + env(safe-area-inset-bottom)); left:12px;
+    font-size:13px; color:#fff; background:rgba(20,28,55,.55);
+    padding:5px 12px; border-radius:999px; font-variant-numeric: tabular-nums; z-index:4;
+  }
   #bubble {
     position:fixed; bottom:118px; left:50%; transform:translateX(-50%);
     background:rgba(255,255,255,.94); color:#24304f;
@@ -110,6 +115,7 @@
 </div>
 <div id="status">カメラ：オフ</div>
 <div id="love">♥ 0</div>
+<div id="home">--℃ ・ --% ・ v--</div>
 <div id="bubble"></div>
 <div id="clock">--:--</div>
 <div id="note"></div>
@@ -138,7 +144,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '28';
+const CHARV = '29';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
@@ -283,11 +289,19 @@ function fetchHome() {
   fetch(HOME_URL).then(r => r.json()).then(j => {
     if (j && (typeof j.humidity === 'number' || typeof j.temperature === 'number')) {
       homeData = { t: j.temperature, h: j.humidity, hum: j.hum || null, at: Date.now() };
+      renderHome();
     }
   }).catch(() => {});
 }
 setTimeout(fetchHome, 8000);
 setInterval(fetchHome, 5 * 60000);
+function renderHome() {
+  const el = $('home');
+  const t = homeData && typeof homeData.t === 'number' ? homeData.t.toFixed(1) + '℃' : '--℃';
+  const h = homeData && typeof homeData.h === 'number' ? homeData.h + '%' : '--%';
+  el.textContent = t + ' ・ ' + h + ' ・ v' + CHARV;
+}
+renderHome();
 function smartReaction() {
   if (!homeData || Date.now() - homeData.at > 15 * 60000) return null;
   const t = homeData.t, h = homeData.h, hum = homeData.hum;
