@@ -136,13 +136,13 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '25';
+const CHARV = '26';
 const CHARS = {
   mao: { name: 'まお',
-    img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp' },
+    img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp' },
     vid: { idle:'idle.mp4', greet:'greet.mp4', sleep:'sleep.mp4', look:'break_look.mp4' } },
   luna: { name: 'ルナ',
-    img: { base:'chars/luna/base.webp', blink:'chars/luna/blink.webp', smile:'chars/luna/smile.webp', left:'chars/luna/gaze_left.webp', right:'chars/luna/gaze_right.webp', up:'chars/luna/gaze_up.webp', down:'chars/luna/gaze_down.webp', leftEye:'chars/luna/gaze_left_eye.webp', rightEye:'chars/luna/gaze_right_eye.webp', upEye:'chars/luna/gaze_up_eye.webp', downEye:'chars/luna/gaze_down_eye.webp' },
+    img: { base:'chars/luna/base.webp', blink:'chars/luna/blink.webp', smile:'chars/luna/smile.webp', left:'chars/luna/gaze_left.webp', right:'chars/luna/gaze_right.webp', up:'chars/luna/gaze_up.webp', down:'chars/luna/gaze_down.webp', leftEye:'chars/luna/gaze_left_eye.webp', rightEye:'chars/luna/gaze_right_eye.webp', upEye:'chars/luna/gaze_up_eye.webp', downEye:'chars/luna/gaze_down_eye.webp', pose1:'chars/luna/pose1.webp', pose2:'chars/luna/pose2.webp', pose3:'chars/luna/pose3.webp', pose4:'chars/luna/pose4.webp', pose5:'chars/luna/pose5.webp' },
     vid: { idle:'chars/luna/idle.mp4', greet:'chars/luna/greet.mp4', sleep:'chars/luna/sleep.mp4', look:'chars/luna/break_look.mp4' } }
 };
 let charId = localStorage.getItem('maoChar') || 'mao';
@@ -256,8 +256,17 @@ function sleepyTap() {
   setStill('blink'); say(pick(LINES.sleepTalk), 2.5);
   setTimeout(() => { if (mode === 'sleep') setVideo(VID.sleep, true); }, 2500);
 }
+let breakCount = 0, lastPose = '';
 function doBreak() {
   mode = 'break';
+  breakCount++;
+  if (!camOn && breakCount % 2 === 1) {
+    let p; do { p = 'pose' + (1 + Math.floor(Math.random() * 5)); } while (p === lastPose);
+    lastPose = p;
+    setStill(p);
+    setTimeout(() => { if (mode === 'break') { goIdle(); nextBreakAt = Date.now() + 45000 + Math.random() * 50000; } }, 8000);
+    return;
+  }
   breakFlip = !breakFlip;
   setVideo(breakFlip ? VID.greet : VID.look, false);
   const back = () => { if (mode === 'break') { goIdle(); nextBreakAt = Date.now() + 45000 + Math.random() * 50000; } };
