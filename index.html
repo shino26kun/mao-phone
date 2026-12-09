@@ -132,7 +132,6 @@
 </div>
 <div id="bar">
   <button class="btn" id="camBtn">カメラ OFF</button>
-  <button class="btn main" id="talkBtn">話す</button>
   <button class="btn" id="charBtn">キャラ：まお</button>
   <button class="btn" id="styleBtn">視線：顔</button>
   <button class="btn" id="dbgBtn">調整</button>
@@ -144,7 +143,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '31';
+const CHARV = '32';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
@@ -184,7 +183,7 @@ let nextBreakAt = Date.now() + 50000, breakFlip = false;
 let drowsyTimer = null, nextLineAt = Date.now() + 45000;
 let love = parseInt(localStorage.getItem('maoLove') || '0', 10) || 0;
 const LINES = {
-  idle: ['今日もいい日だといいね', '何かあったら「話す」で呼んで', 'のんびり待機中…', '水分とった？', '少し休憩したら？'],
+  idle: ['今日もいい日だといいね', 'いつも見守ってるよ', 'のんびり待機中…', '水分とった？', '少し休憩したら？'],
   happy: ['んふふ', 'ありがとう', 'そこ、気持ちいい…', 'えへへ', 'もっと撫でていいよ'],
   sleepTalk: ['むにゃ…', 'あと5分…', 'すやぁ…', 'zzz…'],
   drowsy: ['ねむい…', 'ふあぁ…', '目がとじそう…']
@@ -430,7 +429,6 @@ function onPetted(x, y) {
 }
 
 // ボタン
-$('talkBtn').addEventListener('click', () => { location.href = 'https://muse.ai'; });
 $('fsBtn').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   else document.documentElement.requestFullscreen().catch(()=>{});
