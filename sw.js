@@ -1,4 +1,4 @@
-const CACHE = 'mao-v38';
+const CACHE = 'mao-v39';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(
