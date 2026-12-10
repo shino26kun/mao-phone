@@ -106,6 +106,24 @@
     pointer-events:none;
   }
   #note:empty { display:none; }
+  #shotView {
+    position:fixed; inset:0; background:rgba(4,6,16,.92); z-index:8;
+    display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+  }
+  #shotView.show { display:flex; }
+  #shotView img { max-width:94vw; max-height:76vh; object-fit:contain; border-radius:10px; }
+  #shotCap { color:#fff; font-size:14px; background:rgba(20,28,55,.7); padding:5px 14px; border-radius:999px; }
+  #lastShot { width:192px; max-width:80vw; height:auto; border-radius:8px; display:none; margin-top:8px; }
+  /* S2（720×1280・CSS 360×640）向けの調整：主利用端末なのでこの寸法に合わせる */
+  @media (max-width: 400px) {
+    #debug { width:344px; max-width:94vw; padding:8px; }
+    #bar { gap:8px; padding:12px 8px calc(12px + env(safe-area-inset-bottom)); }
+    #bar .btn { font-size:15px; padding:10px 16px; }
+    #bar .btn.main { font-size:17px; padding:12px 26px; }
+    #bubble { font-size:15px; bottom:108px; }
+    #clock { font-size:18px; }
+    #status, #love, #home { font-size:12px; }
+  }
 </style>
 </head>
 <body>
@@ -122,6 +140,7 @@
 <div id="bubble"></div>
 <div id="clock">--:--</div>
 <div id="note"></div>
+<div id="shotView"><img id="shotImg" alt="確認写真"><div id="shotCap"></div></div>
 <div id="debug" style="display:none">
   <canvas id="dbgCanvas" width="256" height="192"></canvas>
   <div id="dbgText">顔は検出されていません</div>
@@ -140,7 +159,8 @@
     <input id="camKeyIn" type="text" placeholder="確認キー" style="flex:1;min-width:120px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font-size:13px">
     <button class="btn" id="camKeyBtn">キー保存</button>
   </div>
-  <div class="dbgHint">加湿器の確認撮影：まお側からリクエストが来た時だけ、選んだカメラで1枚撮って中継へ送ります（常時撮影はしません）。確認キーは最初に1回だけ入力してください</div>
+  <div class="dbgHint">加湿器の確認撮影：まお側からリクエストが来た時だけ、選んだカメラで1枚撮って中継へ送ります（常時撮影はしません）。背面カメラの時はライト（トーチ）を点けて撮ります。確認キーは最初に1回だけ入力してください</div>
+  <img id="lastShot" alt="最後の確認写真">
 </div>
 <div id="bar">
   <button class="btn" id="camBtn">カメラ OFF</button>
@@ -155,7 +175,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '36';
+const CHARV = '37';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
@@ -715,16 +735,45 @@ async function humCapture() {
       audio: false
     });
     v.srcObject = stream; await v.play();
+    // 背面カメラではライト（トーチ）を点けてから撮る（S2 は撮影時に
+    // フラッシュが自動で光らないため）。対応端末のみ有効。
+    let torch = false;
+    if (humCamSide === 'rear') {
+      const track = stream.getVideoTracks()[0];
+      try {
+        if (track && track.getCapabilities && track.getCapabilities().torch) {
+          await track.applyConstraints({ advanced: [{ torch: true }] });
+          torch = true;
+        }
+      } catch (e) { /* トーチ非対応なら通常撮影 */ }
+    }
     await new Promise(r => setTimeout(r, 1200)); // 露出が落ち着くのを待つ
     if (v.videoWidth < 10) return null;
     const scale = Math.min(1, 1600 / v.videoWidth);
     const c = document.createElement('canvas');
     c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
     c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.82).split(',')[1];
+    const url = c.toDataURL('image/jpeg', 0.82);
+    return { b64: url.split(',')[1], url: url, torch: torch };
   } catch (e) { return null; }
   finally { if (stream) stream.getTracks().forEach(t => t.stop()); }
 }
+let shotTimer = null;
+function showShot(url, caption) {
+  $('shotImg').src = url;
+  $('shotCap').textContent = caption;
+  $('shotView').classList.add('show');
+  const ls = $('lastShot');
+  ls.src = url; ls.style.display = 'block';
+  try { localStorage.setItem('maoLastShot', url); } catch (e) { /* 容量超過時は表示のみ */ }
+  clearTimeout(shotTimer);
+  shotTimer = setTimeout(() => $('shotView').classList.remove('show'), 6000);
+}
+$('shotView').addEventListener('click', () => { clearTimeout(shotTimer); $('shotView').classList.remove('show'); });
+try {
+  const saved = localStorage.getItem('maoLastShot');
+  if (saved) { const ls = $('lastShot'); ls.src = saved; ls.style.display = 'block'; }
+} catch (e) {}
 async function humShoot(id) {
   if (humCapBusy) return false;
   if (!humKey()) { noteEl.textContent = '確認キーが未設定です（調整パネルで入力してください）'; return false; }
@@ -732,15 +781,18 @@ async function humShoot(id) {
   try {
     const wasOn = camOn;
     if (wasOn) stopCam(true); // 顔検出カメラを一時停止（撮影後に戻す）
-    const img = await humCapture();
+    const cap = await humCapture();
     if (wasOn) startCam();
-    if (!img) { noteEl.textContent = '確認撮影に失敗しました'; return false; }
+    if (!cap) { noteEl.textContent = '確認撮影に失敗しました'; return false; }
     await fetch(RELAY_BASE, {
       method: 'POST', mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ mode: 'camupload', key: humKey(), id: String(id), img: img })
+      body: JSON.stringify({ mode: 'camupload', key: humKey(), id: String(id), img: cap.b64 })
     });
-    noteEl.textContent = '加湿器の確認写真を送りました';
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0');
+    showShot(cap.url, '確認写真 ' + hh + ':' + mm + (cap.torch ? '（ライト点灯）' : ''));
+    noteEl.textContent = '加湿器の確認写真を送りました' + (cap.torch ? '（ライト点灯）' : '');
     return true;
   } catch (e) { return false; }
   finally { humCapBusy = false; }
