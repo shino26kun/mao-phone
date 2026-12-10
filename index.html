@@ -129,6 +129,15 @@
     <button class="btn" id="dbgCloseBtn">閉じる</button>
   </div>
   <div class="dbgHint">緑の枠＝検出した顔、赤い点＝顔の中心。「正面を覚える」で今の顔位置を正面の基準にします</div>
+  <div class="dbgBtns">
+    <button class="btn" id="humCamSideBtn">確認カメラ：背面</button>
+    <button class="btn" id="humShotBtn">加湿器を撮影</button>
+  </div>
+  <div class="dbgBtns">
+    <input id="camKeyIn" type="text" placeholder="確認キー" style="flex:1;min-width:120px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font-size:13px">
+    <button class="btn" id="camKeyBtn">キー保存</button>
+  </div>
+  <div class="dbgHint">加湿器の確認撮影：まお側からリクエストが来た時だけ、選んだカメラで1枚撮って中継へ送ります（常時撮影はしません）。確認キーは最初に1回だけ入力してください</div>
 </div>
 <div id="bar">
   <button class="btn" id="camBtn">カメラ OFF</button>
@@ -143,7 +152,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '33';
+const CHARV = '34';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
@@ -684,6 +693,82 @@ if (window.DeviceOrientationEvent) {
     });
   } else addEventListener('deviceorientation', onTilt);
 }
+// 加湿器の確認撮影（2026-12-10 追加）：顔検出カメラとは別機能。
+// まお側の加湿器制御が「ONにしたのにプラグの W が上がらない」時に中継へ
+// 撮影リクエストを立て、このページが60秒ごとの確認で気づいて1枚撮り、
+// 中継（Apps Script）へ送る。まおが写真を見て加湿器の表示（数字・点灯）
+// を判定する。リクエスト時以外は撮影しない。
+const RELAY_BASE = 'https://script.google.com/macros/s/AKfycbxt-mKe76Ep7gF1Cqvv8UC0b8L4DIElueObqHuwIOv_C4dyrUsJXxLYVbEUq7EHJjlZ/exec';
+let humCamSide = localStorage.getItem('maoHumCam') || 'rear';
+let humCapBusy = false, humLastId = null, humTries = 0;
+function humKey() { return localStorage.getItem('maoCamKey') || ''; }
+async function humCapture() {
+  let stream = null;
+  const v = document.createElement('video');
+  v.setAttribute('playsinline', ''); v.muted = true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: humCamSide === 'rear' ? 'environment' : 'user', width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false
+    });
+    v.srcObject = stream; await v.play();
+    await new Promise(r => setTimeout(r, 1200)); // 露出が落ち着くのを待つ
+    if (v.videoWidth < 10) return null;
+    const scale = Math.min(1, 1600 / v.videoWidth);
+    const c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.82).split(',')[1];
+  } catch (e) { return null; }
+  finally { if (stream) stream.getTracks().forEach(t => t.stop()); }
+}
+async function humShoot(id) {
+  if (humCapBusy) return false;
+  if (!humKey()) { noteEl.textContent = '確認キーが未設定です（調整パネルで入力してください）'; return false; }
+  humCapBusy = true;
+  try {
+    const wasOn = camOn;
+    if (wasOn) stopCam(true); // 顔検出カメラを一時停止（撮影後に戻す）
+    const img = await humCapture();
+    if (wasOn) startCam();
+    if (!img) { noteEl.textContent = '確認撮影に失敗しました'; return false; }
+    await fetch(RELAY_BASE, {
+      method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ mode: 'camupload', key: humKey(), id: String(id), img: img })
+    });
+    noteEl.textContent = '加湿器の確認写真を送りました';
+    return true;
+  } catch (e) { return false; }
+  finally { humCapBusy = false; }
+}
+function humPoll() {
+  fetch(RELAY_BASE + '?mode=camreq').then(r => r.json()).then(j => {
+    if (!j || !j.req) { humLastId = null; humTries = 0; return; }
+    if (humLastId !== j.id) { humLastId = j.id; humTries = 0; }
+    if (humTries < 5) { humTries++; humShoot(j.id); }
+  }).catch(() => {});
+}
+setInterval(humPoll, 60000);
+setTimeout(humPoll, 20000);
+function humSideLabel() { $('humCamSideBtn').textContent = '確認カメラ：' + (humCamSide === 'rear' ? '背面' : '前面'); }
+humSideLabel();
+if (humKey()) $('camKeyIn').value = humKey();
+$('humCamSideBtn').addEventListener('click', () => {
+  humCamSide = humCamSide === 'rear' ? 'front' : 'rear';
+  localStorage.setItem('maoHumCam', humCamSide);
+  humSideLabel();
+});
+$('humShotBtn').addEventListener('click', async () => {
+  noteEl.textContent = '撮影中…';
+  const ok = await humShoot('test-' + Date.now());
+  noteEl.textContent = ok ? '確認写真を送りました（テスト）' : '撮影できませんでした（キーとカメラ許可を確認）';
+});
+$('camKeyBtn').addEventListener('click', () => {
+  const v = $('camKeyIn').value.trim();
+  if (v) { localStorage.setItem('maoCamKey', v); noteEl.textContent = '確認キーを保存しました'; }
+});
+
 if (localStorage.getItem('maoCam') === 'on') startCam();
 </script>
 </body>
