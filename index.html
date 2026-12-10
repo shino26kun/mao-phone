@@ -88,15 +88,16 @@
     position:fixed; top:calc(52px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
     background:rgba(12,18,38,.82); border:1px solid rgba(255,255,255,.25); border-radius:14px;
     padding:10px; z-index:5; text-align:center; max-width:92vw;
-    max-height:calc(100dvh - 120px); overflow-y:auto; -webkit-overflow-scrolling:touch;
+    max-height:calc(100vh - 120px); max-height:calc(100dvh - 120px);
+    overflow-y:auto; -webkit-overflow-scrolling:touch;
   }
-  #dbgCanvas { width:256px; max-width:80vw; height:auto; border-radius:8px; background:#000; }
+  #dbgCanvas { width:192px; max-width:80vw; height:auto; border-radius:8px; background:#000; }
   #dbgText {
     color:#fff; font-size:13px; line-height:1.55; white-space:pre-line;
     text-align:left; margin:8px 2px; font-variant-numeric: tabular-nums;
   }
-  .dbgBtns { display:flex; gap:8px; justify-content:center; }
-  .dbgBtns .btn { font-size:14px; padding:9px 16px; }
+  .dbgBtns { display:flex; gap:8px; justify-content:center; margin-top:6px; }
+  .dbgBtns .btn { font-size:13px; padding:7px 12px; }
   .dbgHint { color:rgba(255,255,255,.75); font-size:11px; margin-top:8px; line-height:1.5; }
   #note {
     position:fixed; left:0; right:0; bottom:86px; text-align:center;
@@ -152,7 +153,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '34';
+const CHARV = '35';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
@@ -746,7 +747,7 @@ function humPoll() {
   fetch(RELAY_BASE + '?mode=camreq').then(r => r.json()).then(j => {
     if (!j || !j.req) { humLastId = null; humTries = 0; return; }
     if (humLastId !== j.id) { humLastId = j.id; humTries = 0; }
-    if (humTries < 5) { humTries++; humShoot(j.id); }
+    if (humTries < 5 && humKey()) { humTries++; humShoot(j.id); }
   }).catch(() => {});
 }
 setInterval(humPoll, 60000);
