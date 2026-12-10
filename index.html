@@ -51,11 +51,6 @@
   }
   .btn.main { background:#3b6fe0; padding:14px 34px; font-size:19px; }
   .btn.on { background:#2e9e6b; }
-  #status {
-    position:fixed; top:calc(10px + env(safe-area-inset-top)); left:12px;
-    font-size:13px; color:#fff; background:rgba(20,28,55,.55);
-    padding:5px 12px; border-radius:999px;
-  }
   #love {
     position:fixed; top:calc(48px + env(safe-area-inset-top)); left:12px;
     font-size:13px; color:#fff; background:rgba(20,28,55,.55);
@@ -93,11 +88,6 @@
     max-height:calc(100vh - 120px); max-height:calc(100dvh - 120px);
     overflow-y:auto; -webkit-overflow-scrolling:touch;
   }
-  #dbgCanvas { width:192px; max-width:80vw; height:auto; border-radius:8px; background:#000; }
-  #dbgText {
-    color:#fff; font-size:13px; line-height:1.55; white-space:pre-line;
-    text-align:left; margin:8px 2px; font-variant-numeric: tabular-nums;
-  }
   .dbgBtns { display:flex; gap:8px; justify-content:center; margin-top:6px; }
   .dbgBtns .btn { font-size:13px; padding:7px 12px; }
   .dbgHint { color:rgba(255,255,255,.75); font-size:11px; margin-top:8px; line-height:1.5; }
@@ -131,7 +121,7 @@
   }
   #saverImg { width:100%; height:auto; }
   #saverClock { color:rgba(255,255,255,.55); font-size:15px; margin-top:6px; font-variant-numeric:tabular-nums; letter-spacing:2px; }
-  body.saver #status, body.saver #love, body.saver #home, body.saver #clock, body.saver #bubble { opacity:0; }
+  body.saver #love, body.saver #home, body.saver #clock, body.saver #bubble { opacity:0; }
   /* S2（720×1280・CSS 360×640）向けの調整：主利用端末なのでこの寸法に合わせる */
   @media (max-width: 400px) {
     #debug { width:344px; max-width:94vw; padding:8px; }
@@ -140,7 +130,7 @@
     #bar .btn.main { font-size:17px; padding:12px 26px; }
     #bubble { font-size:15px; bottom:108px; }
     #clock { font-size:18px; }
-    #status, #love { font-size:12px; }
+    #love { font-size:12px; }
     #home { font-size:15px; padding:6px 14px; }
   }
 </style>
@@ -153,7 +143,6 @@
   </div></div>
   <div id="dim"></div>
 </div>
-<div id="status">カメラ：オフ</div>
 <div id="love">♥ 0</div>
 <div id="home">--℃ ・ --% ・ v--</div>
 <div id="bigHome"></div>
@@ -163,15 +152,6 @@
 <div id="shotView"><img id="shotImg" alt="確認写真"><div id="shotCap"></div></div>
 <div id="saver"><div id="saverInner"><img id="saverImg" alt=""><div id="saverClock">--:--</div></div></div>
 <div id="debug" style="display:none">
-  <canvas id="dbgCanvas" width="256" height="192"></canvas>
-  <div id="dbgText">顔は検出されていません</div>
-  <div class="dbgBtns">
-    <button class="btn" id="calBtn">正面を覚える</button>
-    <button class="btn" id="calResetBtn">基準リセット</button>
-    <button class="btn" id="darkBtn">暗所テスト</button>
-    <button class="btn" id="dbgCloseBtn">閉じる</button>
-  </div>
-  <div class="dbgHint">緑の枠＝検出した顔、赤い点＝顔の中心。「正面を覚える」で今の顔位置を正面の基準にします</div>
   <div class="dbgBtns">
     <button class="btn" id="humCamSideBtn">確認カメラ：背面</button>
     <button class="btn" id="humTorchBtn">ライト：切</button>
@@ -183,27 +163,26 @@
   </div>
   <div class="dbgHint">加湿器の確認撮影：まお側からリクエストが来た時だけ、選んだカメラで1枚撮って中継へ送ります（常時撮影はしません）。ライトは既定で切（点けると手前が明るくなり過ぎて加湿器が暗くなるため）。確認キーは最初に1回だけ入力してください</div>
   <img id="lastShot" alt="最後の確認写真">
+  <div class="dbgBtns">
+    <button class="btn" id="dbgCloseBtn">閉じる</button>
+  </div>
 </div>
 <div id="bar">
-  <button class="btn" id="camBtn">カメラ OFF</button>
   <button class="btn" id="charBtn">キャラ：まお</button>
-  <button class="btn" id="styleBtn">視線：顔</button>
   <button class="btn" id="dbgBtn">調整</button>
   <button class="btn" id="sleepBtn">おやすみ</button>
   <button class="btn" id="fsBtn">全画面</button>
 </div>
-<video id="cam" playsinline muted style="display:none"></video>
-
 <script>
 const $ = id => document.getElementById(id);
-const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '42';
+const vid = $('vid'), still = $('still'), lean = $('lean'), noteEl = $('note');
+const CHARV = '43';
 const CHARS = {
   mao: { name: 'まお',
-    img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
+    img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
     vid: { idle:'idle.mp4', greet:'greet.mp4', sleep:'sleep.mp4', look:'break_look.mp4' } },
   luna: { name: 'ルナ',
-    img: { base:'chars/luna/base.webp', blink:'chars/luna/blink.webp', smile:'chars/luna/smile.webp', left:'chars/luna/gaze_left.webp', right:'chars/luna/gaze_right.webp', up:'chars/luna/gaze_up.webp', down:'chars/luna/gaze_down.webp', leftEye:'chars/luna/gaze_left_eye.webp', rightEye:'chars/luna/gaze_right_eye.webp', upEye:'chars/luna/gaze_up_eye.webp', downEye:'chars/luna/gaze_down_eye.webp', pose1:'chars/luna/pose1.webp', pose2:'chars/luna/pose2.webp', pose3:'chars/luna/pose3.webp', pose4:'chars/luna/pose4.webp', pose5:'chars/luna/pose5.webp', pose6:'chars/luna/pose6.webp', pose7:'chars/luna/pose7.webp' },
+    img: { base:'chars/luna/base.webp', blink:'chars/luna/blink.webp', smile:'chars/luna/smile.webp', pose1:'chars/luna/pose1.webp', pose2:'chars/luna/pose2.webp', pose3:'chars/luna/pose3.webp', pose4:'chars/luna/pose4.webp', pose5:'chars/luna/pose5.webp', pose6:'chars/luna/pose6.webp', pose7:'chars/luna/pose7.webp' },
     vid: { idle:'chars/luna/idle.mp4', greet:'chars/luna/greet.mp4', sleep:'chars/luna/sleep.mp4', look:'chars/luna/break_look.mp4' } }
 };
 let charId = localStorage.getItem('maoChar') || 'mao';
@@ -218,21 +197,9 @@ function applyChar() {
 }
 applyChar();
 vid.src = VID.idle;
-let gazeStyle = localStorage.getItem('maoGazeStyle') || 'face';
-function gazeImg(dir) {
-  if (gazeStyle === 'eye') {
-    if (dir === 'left') return 'leftEye';
-    if (dir === 'right') return 'rightEye';
-    if (dir === 'up') return 'upEye';
-    if (dir === 'down') return 'downEye';
-  }
-  return dir;
-}
-
-let mode = 'idle';           // idle | greet | gaze | sleep
-let camOn = false, detector = null, camStream = null, detectTimer = null;
-let faceSeenAt = 0, faceGoneAt = Date.now(), lastGreetAt = 0, gazeDir = 'base', lastFaceAt = 0, lastCloseSmileAt = 0;
-let basePos = null, lastCx = 0, lastCy = 0, lastTilt = null, debugOn = false;
+let mode = 'idle';           // idle | greet | sleep | drowsy | break | smart | saver
+let lastGreetAt = 0, lastInteractAt = Date.now();
+let lastTilt = null, debugOn = false;
 let nextBreakAt = Date.now() + 50000, breakFlip = false;
 let drowsyTimer = null, nextLineAt = Date.now() + 45000, lastIdleLine = '';
 let love = parseInt(localStorage.getItem('maoLove') || '0', 10) || 0;
@@ -277,10 +244,7 @@ function greetLine() {
   if (h >= 17 && h < 23) return g.evening;
   return g.night;
 }
-let lastError = '', detectCount = 0, lastDrawAt = 0;
-try { basePos = JSON.parse(localStorage.getItem('maoBase') || 'null'); } catch (e) { basePos = null; }
-let blinkTimer = null, smileUntil = 0;
-const DIRNAME = { left:'左', base:'正面', right:'右', smile:'笑顔', up:'上', down:'下' };
+let smileUntil = 0;
 
 function isNight() { const h = new Date().getHours(); return h >= 23 || h < 6; }
 function setVideo(name, loop) {
@@ -315,7 +279,7 @@ addEventListener('resize', updateClock);
 // 省電力スクリーンセイバー（17:00〜翌08:30、shino 指示）：黒画面に小さい
 // キャラと時計だけをゆっくり移動表示する。ページは生き続けるので加湿器の
 // 確認撮影（60秒ポーリング）はそのまま動く。タップで5分だけ通常表示に戻る。
-let saverHoldUntil = 0, saverWasCamOn = false, saverMoveTimer = null, saverBlinkTimer = null;
+let saverHoldUntil = 0, saverMoveTimer = null, saverBlinkTimer = null;
 function inSaverWindow() { const d = new Date(); const m = d.getHours() * 60 + d.getMinutes(); return m >= 17 * 60 || m < 8 * 60 + 30; }
 function saverClockTick() { const d = new Date(); $('saverClock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
 function moveSaver() {
@@ -326,8 +290,6 @@ function moveSaver() {
 }
 function enterSaver() {
   if (mode === 'saver') return;
-  saverWasCamOn = camOn;
-  if (camOn) stopCam(true);
   mode = 'saver';
   clearTimeout(drowsyTimer);
   document.body.classList.add('saver');
@@ -348,7 +310,6 @@ function exitSaver() {
   clearInterval(saverMoveTimer); clearInterval(saverBlinkTimer);
   document.body.classList.remove('saver');
   goIdle();
-  if (saverWasCamOn && !camOn) startCam();
 }
 $('saver').addEventListener('click', () => { saverHoldUntil = Date.now() + 5 * 60000; exitSaver(); });
 
@@ -365,7 +326,7 @@ function goDrowsy() {
 function wakeUp() {
   clearTimeout(drowsyTimer);
   document.body.classList.remove('sleeping');
-  if (camOn) goGreet(); else { goIdle(); say(greetLine()); }
+  goIdle(); say(greetLine());
 }
 function sleepyTap() {
   setStill('blink'); say(pick(LINES.sleepTalk), 2.5);
@@ -375,7 +336,7 @@ let breakCount = 0, lastPose = '';
 function doBreak() {
   mode = 'break';
   breakCount++;
-  if (!camOn && breakCount % 2 === 1) {
+  if (breakCount % 2 === 1) {
     let p; do { p = 'pose' + (1 + Math.floor(Math.random() * 5)); } while (p === lastPose);
     lastPose = p;
     setStill(p);
@@ -443,41 +404,27 @@ function goGreet() {
   mode = 'greet'; lastGreetAt = Date.now(); clearTimeout(drowsyTimer); document.body.classList.remove('sleeping');
   say(greetLine());
   setVideo(VID.greet, false);
-  setTimeout(() => { if (mode === 'greet') goGaze(); }, 6000);
-}
-function goGaze() { mode = 'gaze'; clearTimeout(drowsyTimer); document.body.classList.remove('sleeping'); setStill(gazeImg(gazeDir)); scheduleBlink(); }
-function scheduleBlink() {
-  clearTimeout(blinkTimer);
-  blinkTimer = setTimeout(() => {
-    if (mode === 'gaze' && Date.now() > smileUntil && gazeDir !== 'up' && gazeDir !== 'down') {
-      setStill('blink');
-      setTimeout(() => { if (mode === 'gaze' && Date.now() > smileUntil) setStill(gazeImg(gazeDir)); }, 160);
-    }
-    scheduleBlink();
-  }, 2600 + Math.random()*3000);
+  setTimeout(() => { if (mode === 'greet') goIdle(); }, 6000);
 }
 
 // 状態の見直し（1秒ごと）
 setInterval(() => {
   const now = Date.now();
-  const facePresent = camOn && (now - faceSeenAt < 4500);
-  if (mode === 'gaze' && !facePresent && now - faceGoneAt > 60000) goIdle();
   if (inSaverWindow() && mode !== 'saver' && mode !== 'sleep' && mode !== 'drowsy' && !debugOn && now > saverHoldUntil) enterSaver();
   if (!inSaverWindow() && mode === 'saver') exitSaver();
   if (mode !== 'sleep' && mode !== 'greet' && mode !== 'break' && mode !== 'drowsy' && mode !== 'smart' && mode !== 'saver') {
     // 無操作での睡眠は夜間だけ（常時表示なので日中は触らなくても寝ない。2026-12-09 shino 指摘）
-    if (isNight() && !facePresent && now - Math.max(faceGoneAt, lastGreetAt) > 5*60000) goDrowsy();
+    if (isNight() && now - Math.max(lastInteractAt, lastGreetAt) > 5*60000) goDrowsy();
   }
   if (mode === 'idle' && !isNight() && now > nextBreakAt) doBreak();
   if (mode === 'idle' && !isNight() && now > nextSmartAt) doSmart();
-  if ((mode === 'idle' || mode === 'gaze') && !isNight() && now > nextLineAt) {
+  if (mode === 'idle' && !isNight() && now > nextLineAt) {
     let li; do { li = pick(LINES.idle); } while (li === lastIdleLine);
     lastIdleLine = li;
     say(li, 4);
     nextLineAt = now + 60000 + Math.random() * 60000;
   }
   $('sleepBtn').textContent = (mode === 'sleep' || mode === 'drowsy') ? '起こす' : 'おやすみ';
-  if (mode === 'sleep' && facePresent) goGreet();
 }, 1000);
 
 // 下メニュー：普段は隠し、画面タップで数秒だけ出す
@@ -494,10 +441,9 @@ $('bar').addEventListener('pointerdown', () => showBar());
 $('stage').addEventListener('click', e => {
   if (e.target.closest('#bar') || e.target.closest('#debug')) return;
   showBar();
+  lastInteractAt = Date.now();
   if (mode === 'sleep') { sleepyTap(); return; }
-  smileUntil = Date.now() + 1300;
   const wrap = $('mediaWrap'); wrap.classList.remove('bounce'); void wrap.offsetWidth; wrap.classList.add('bounce');
-  if (mode === 'gaze') { setStill('smile'); setTimeout(() => { if (mode === 'gaze') setStill(gazeImg(gazeDir)); }, 1300); }
 });
 
 // 撫でる（ドラッグ）反応
@@ -527,7 +473,8 @@ function spawnHearts(x, y) {
 }
 function onPetted(x, y) {
   if (mode === 'sleep') { sleepyTap(); return; }
-  if (mode !== 'gaze' && mode !== 'idle' && mode !== 'drowsy') return;
+  if (mode !== 'idle' && mode !== 'drowsy') return;
+  lastInteractAt = Date.now();
   addLove(1);
   smileUntil = Date.now() + 1600;
   spawnHearts(x, y);
@@ -538,8 +485,6 @@ function onPetted(x, y) {
   } else if (mode === 'drowsy') {
     setStill('smile');
     setTimeout(() => { if (mode === 'drowsy') setStill('blink'); }, 1600);
-  } else {
-    setStill('smile');
   }
 }
 
@@ -548,15 +493,9 @@ $('fsBtn').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   else document.documentElement.requestFullscreen().catch(()=>{});
 });
-$('camBtn').addEventListener('click', () => { camOn ? stopCam() : startCam(); });
 $('sleepBtn').addEventListener('click', () => {
-  if (mode === 'sleep' || mode === 'drowsy') {
-    suppressDarkUntil = Date.now() + 10 * 60000;
-    darkSleep = false; darkSince = 0;
-    wakeUp();
-  } else {
-    goSleep();
-  }
+  if (mode === 'sleep' || mode === 'drowsy') wakeUp();
+  else goSleep();
 });
 
 // Wake Lock
@@ -565,123 +504,6 @@ async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('
 keepAwake();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 
-// カメラ＋顔検出（映像は端末内でのみ処理し、外部送信しない）
-async function startCam() {
-  statusEl.textContent = 'カメラ：起動中…';
-  try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } }, audio: false });
-    const cam = $('cam'); cam.srcObject = camStream; await cam.play();
-    if (!detector) {
-      const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
-      const fileset = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-      const opts = dg => ({
-        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite', delegate: dg },
-        runningMode: 'VIDEO', minDetectionConfidence: 0.25
-      });
-      try { detector = await vision.FaceDetector.createFromOptions(fileset, opts('GPU')); }
-      catch (e) { detector = await vision.FaceDetector.createFromOptions(fileset, opts('CPU')); }
-    }
-    camOn = true;
-    localStorage.setItem('maoCam', 'on');
-    $('camBtn').textContent = 'カメラ ON'; $('camBtn').classList.add('on');
-    statusEl.textContent = 'カメラ：オン（映像は端末内のみ）';
-    noteEl.textContent = '';
-    detectTimer = setInterval(detect, 450);
-  } catch (e) {
-    lastError = 'カメラ起動エラー：' + (e && (e.name || e.message) || e);
-    statusEl.textContent = 'カメラ：起動できませんでした';
-    noteEl.textContent = 'エラー：' + lastError + '（カメラの許可が必要な場合もあります）';
-    stopCam(true);
-  }
-}
-function stopCam(silent) {
-  camOn = false;
-  localStorage.setItem('maoCam', 'off');
-  if (detectTimer) clearInterval(detectTimer);
-  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
-  $('camBtn').textContent = 'カメラ OFF'; $('camBtn').classList.remove('on');
-  if (!silent) statusEl.textContent = 'カメラ：オフ';
-  clearLean();
-  if (mode === 'gaze') goIdle();
-}
-function detect() {
-  if (!camOn || !detector) return;
-  const cam = $('cam');
-  if (cam.readyState < 2) return;
-  let res;
-  try { res = detector.detectForVideo(cam, performance.now()); detectCount++; }
-  catch (e) { if (!lastError) lastError = '検出エラー：' + (e && (e.message || e.name) || e); return; }
-  const dets = res && res.detections ? res.detections : [];
-  const now = Date.now();
-  if (dets.length > 0) {
-    const bb = dets[0].boundingBox;
-    const cx = (bb.originX + bb.width/2) / cam.videoWidth;
-    const cy = (bb.originY + bb.height/2) / cam.videoHeight;
-
-    const wasAbsent = now - faceGoneAt > 20000 && now - faceSeenAt > 20000;
-    faceSeenAt = now; lastFaceAt = now; lastCx = cx; lastCy = cy;
-    // 基準（キャリブレーション）からのズレで視線を決める
-    const relX = (basePos ? basePos.cx : 0.5) - cx, relY = cy - (basePos ? basePos.cy : 0.5); // 左右は鏡像に合わせる
-    const hCur = (gazeDir === 'left' || gazeDir === 'right') ? gazeDir : 'base';
-    let hZone;
-    if (hCur === 'left')  hZone = relX > -0.045 ? (relX > 0.13 ? 'right' : 'base') : 'left';
-    else if (hCur === 'right') hZone = relX < 0.045 ? (relX < -0.13 ? 'left' : 'base') : 'right';
-    else hZone = relX < -0.09 ? 'left' : (relX > 0.09 ? 'right' : 'base');
-    let zone;
-    if (gazeDir === 'up') zone = relY > -0.04 ? (relY > 0.09 ? 'down' : hZone) : 'up';
-    else if (gazeDir === 'down') zone = relY < 0.05 ? (relY < -0.08 ? 'up' : hZone) : 'down';
-    else if (relY < -0.08) zone = 'up';
-    else if (relY > 0.09) zone = 'down';
-    else zone = hZone;
-    gazeDir = zone;
-    if (debugOn) drawDebug(cx, cy, bb, relX, relY);
-    if (mode === 'sleep') goGreet();
-    else if (wasAbsent && mode !== 'greet' && now - lastGreetAt > 30000) goGreet();
-    else if (mode === 'idle' || mode === 'drowsy') goGaze();
-    if (mode === 'gaze') {
-      setLean(relX, relY);
-      if (now > smileUntil) setStill(gazeImg(gazeDir));
-      statusEl.textContent = 'カメラ：見ています（' + DIRNAME[gazeDir] + '）';
-    }
-  } else {
-    const inGrace = lastFaceAt && (now - lastFaceAt < 4000);
-    if (!inGrace) {
-      if (now - faceSeenAt > 2500 && faceGoneAt < faceSeenAt) { faceGoneAt = faceSeenAt; clearLean(); }
-      if (mode === 'gaze') statusEl.textContent = 'カメラ：オン（顔なし）';
-      if (debugOn) drawDebug(0, 0, null, 0, 0);
-    }
-  }
-}
-
-// 調整モード：カメラ映像・検出枠・数値の表示
-function drawDebug(cx, cy, bb, relX, relY) {
-  const cam = $('cam'), cvs = $('dbgCanvas'), ctx = cvs.getContext('2d');
-  const W = cvs.width, H = cvs.height;
-  lastDrawAt = Date.now();
-  ctx.save(); ctx.scale(-1, 1); ctx.translate(-W, 0);
-  try { ctx.drawImage(cam, 0, 0, W, H); } catch (e) {}
-  ctx.restore();
-  let txt;
-  if (bb) {
-    const sx = W / cam.videoWidth, sy = H / cam.videoHeight;
-    ctx.strokeStyle = '#37e08b'; ctx.lineWidth = 2;
-    ctx.strokeRect(W - (bb.originX + bb.width) * sx, bb.originY * sy, bb.width * sx, bb.height * sy);
-    ctx.fillStyle = '#ff5470'; ctx.beginPath(); ctx.arc(W - cx * W, cy * H, 4, 0, 7); ctx.fill();
-    txt = '顔の中心：左右 ' + Math.round(cx * 100) + '% ／ 上下 ' + Math.round(cy * 100) + '%\n'
-        + '顔の大きさ：幅 ' + Math.round(bb.width / cam.videoWidth * 100) + '%（小さいほど遠い）\n'
-        + '基準とのズレ：左右 ' + (relX >= 0 ? '+' : '') + Math.round(relX * 100) + ' ／ 上下 ' + (relY >= 0 ? '+' : '') + Math.round(relY * 100) + '\n'
-        + '基準：' + (basePos ? '設定あり（左右 ' + Math.round(basePos.cx * 100) + '% ／ 上下 ' + Math.round(basePos.cy * 100) + '%）' : '画面の中心');
-  } else {
-    txt = '顔は検出されていません';
-  }
-  txt += '\n端末の傾き：' + (lastTilt ? '左右 ' + Math.round(lastTilt.g) + '° ／ 前後 ' + Math.round(lastTilt.b) + '°' : '未取得');
-  txt += '\nカメラ：' + (camOn ? 'ON（' + cam.videoWidth + '×' + cam.videoHeight + '）' : 'OFF')
-       + ' ／ 検出器：' + (detector ? '読込済み' : '未読込')
-       + ' ／ 検出回数：' + detectCount;
-  txt += '\nエラー：' + (lastError || 'なし');
-  txt += '\n明るさ：' + (bright >= 0 ? bright + '（35未満で暗所判定）' : '—（カメラオフ）') + ' ／ 好感度：♥' + love;
-  $('dbgText').textContent = txt;
-}
 $('charBtn').addEventListener('click', () => {
   charId = charId === 'mao' ? 'luna' : 'mao';
   localStorage.setItem('maoChar', charId);
@@ -693,82 +515,15 @@ $('charBtn').addEventListener('click', () => {
   mode = 'greet';
   say(greetLine());
   setVideo(VID.greet, false);
-  setTimeout(() => { if (mode === 'greet') { if (camOn) goGaze(); else goIdle(); } }, 6000);
+  setTimeout(() => { if (mode === 'greet') goIdle(); }, 6000);
 });
-function syncStyleBtn() { $('styleBtn').textContent = gazeStyle === 'eye' ? '視線：目' : '視線：顔'; }
-$('styleBtn').addEventListener('click', () => {
-  gazeStyle = gazeStyle === 'eye' ? 'face' : 'eye';
-  localStorage.setItem('maoGazeStyle', gazeStyle);
-  syncStyleBtn();
-  if (mode === 'gaze') setStill(gazeImg(gazeDir));
-});
-syncStyleBtn();
 function setDebug(on) {
   debugOn = on;
   $('debug').style.display = on ? 'block' : 'none';
   $('dbgBtn').classList.toggle('on', on);
-  if (on && !camOn) { $('dbgText').textContent = 'カメラを起動しています…'; startCam(); }
 }
 $('dbgBtn').addEventListener('click', () => { showBar(); setDebug(!debugOn); });
 $('dbgCloseBtn').addEventListener('click', () => setDebug(false));
-// 検出が止まっている間も調整画面にはカメラ映像を出す
-setInterval(() => {
-  if (debugOn && camOn && Date.now() - lastDrawAt > 700) {
-    const cam = $('cam');
-    if (cam.readyState >= 2) {
-      const cvs = $('dbgCanvas'), ctx = cvs.getContext('2d');
-      ctx.save(); ctx.scale(-1, 1); ctx.translate(-cvs.width, 0);
-      try { ctx.drawImage(cam, 0, 0, cvs.width, cvs.height); } catch (e) {}
-      ctx.restore();
-    }
-  }
-}, 250);
-$('calBtn').addEventListener('click', () => {
-  if (Date.now() - lastFaceAt < 3000 && lastFaceAt) {
-    basePos = { cx: lastCx, cy: lastCy };
-    localStorage.setItem('maoBase', JSON.stringify(basePos));
-    noteEl.textContent = '今の顔位置を正面の基準にしました';
-  } else {
-    noteEl.textContent = '顔が検出できていないので覚えられません';
-  }
-});
-$('calResetBtn').addEventListener('click', () => {
-  basePos = null;
-  localStorage.removeItem('maoBase');
-  noteEl.textContent = '基準を画面の中心に戻しました';
-});
-$('darkBtn').addEventListener('click', () => {
-  testDark = !testDark;
-  $('darkBtn').classList.toggle('on', testDark);
-  noteEl.textContent = testDark ? '暗所テスト中（明るさ8で固定）' : '暗所テスト終了';
-});
-
-// 明るさ判定（カメラ映像の平均輝度。暗所が続けば眠り、明るさが戻れば起きる）
-const bCanvas = document.createElement('canvas');
-bCanvas.width = 16; bCanvas.height = 16;
-let bright = -1, darkSince = 0, lightSince = 0, darkSleep = false, suppressDarkUntil = 0, testDark = false;
-setInterval(() => {
-  if (!camOn) { bright = -1; darkSince = 0; lightSince = 0; return; }
-  const cam = $('cam');
-  if (cam.readyState < 2) return;
-  const ctx = bCanvas.getContext('2d', { willReadFrequently: true });
-  try { ctx.drawImage(cam, 0, 0, 16, 16); } catch (e) { return; }
-  const d = ctx.getImageData(0, 0, 16, 16).data;
-  let sum = 0;
-  for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-  bright = testDark ? 8 : Math.round(sum / 256);
-  const now = Date.now();
-  if (bright < 35) { if (!darkSince) darkSince = now; lightSince = 0; }
-  else if (bright > 60) { if (!lightSince) lightSince = now; darkSince = 0; }
-  else { darkSince = 0; lightSince = 0; }
-  if (darkSince && now - darkSince > 5000 && now > suppressDarkUntil && mode !== 'sleep' && mode !== 'drowsy') {
-    darkSleep = true; goDrowsy();
-  }
-  if (darkSleep && lightSince && now - lightSince > 3000) {
-    darkSleep = false; darkSince = 0; lightSince = 0; wakeUp();
-  }
-}, 1000);
-
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // 端末の傾き（ジャイロ）: まおが傾きに合わせて寄る・傾く。急な動きには笑顔で反応
@@ -788,7 +543,7 @@ if (window.DeviceOrientationEvent) {
     });
   } else addEventListener('deviceorientation', onTilt);
 }
-// 加湿器の確認撮影（2026-12-10 追加）：顔検出カメラとは別機能。
+// 加湿器の確認撮影（2026-12-10 追加）。
 // まお側の加湿器制御が「ONにしたのにプラグの W が上がらない」時に中継へ
 // 撮影リクエストを立て、このページが60秒ごとの確認で気づいて1枚撮り、
 // 中継（Apps Script）へ送る。まおが写真を見て加湿器の表示（数字・点灯）
@@ -869,10 +624,7 @@ async function humShoot(id) {
   if (!humKey()) { noteEl.textContent = '確認キーが未設定です（調整パネルで入力してください）'; return false; }
   humCapBusy = true;
   try {
-    const wasOn = camOn;
-    if (wasOn) stopCam(true); // 顔検出カメラを一時停止（撮影後に戻す）
     const cap = await humCapture();
-    if (wasOn) startCam();
     if (!cap) { noteEl.textContent = '確認撮影に失敗しました'; return false; }
     await fetch(RELAY_BASE, {
       method: 'POST', mode: 'no-cors',
@@ -921,7 +673,6 @@ $('camKeyBtn').addEventListener('click', () => {
   if (v) { localStorage.setItem('maoCamKey', v); noteEl.textContent = '確認キーを保存しました'; }
 });
 
-if (localStorage.getItem('maoCam') === 'on') startCam();
 </script>
 </body>
 </html>
