@@ -164,13 +164,14 @@
   <div class="dbgHint">緑の枠＝検出した顔、赤い点＝顔の中心。「正面を覚える」で今の顔位置を正面の基準にします</div>
   <div class="dbgBtns">
     <button class="btn" id="humCamSideBtn">確認カメラ：背面</button>
+    <button class="btn" id="humTorchBtn">ライト：切</button>
     <button class="btn" id="humShotBtn">加湿器を撮影</button>
   </div>
   <div class="dbgBtns">
     <input id="camKeyIn" type="text" placeholder="確認キー" style="flex:1;min-width:120px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font-size:13px">
     <button class="btn" id="camKeyBtn">キー保存</button>
   </div>
-  <div class="dbgHint">加湿器の確認撮影：まお側からリクエストが来た時だけ、選んだカメラで1枚撮って中継へ送ります（常時撮影はしません）。背面カメラの時はライト（トーチ）を点けて撮ります。確認キーは最初に1回だけ入力してください</div>
+  <div class="dbgHint">加湿器の確認撮影：まお側からリクエストが来た時だけ、選んだカメラで1枚撮って中継へ送ります（常時撮影はしません）。ライトは既定で切（点けると手前が明るくなり過ぎて加湿器が暗くなるため）。暗い時は自動で持ち上げます。確認キーは最初に1回だけ入力してください</div>
   <img id="lastShot" alt="最後の確認写真">
 </div>
 <div id="bar">
@@ -186,7 +187,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), statusEl = $('status'), noteEl = $('note');
-const CHARV = '39';
+const CHARV = '40';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', left:'mao_gaze_left.webp', right:'mao_gaze_right.webp', up:'mao_gaze_up.webp', down:'mao_gaze_down.webp', leftEye:'mao_gaze_left_eye.webp', rightEye:'mao_gaze_right_eye.webp', upEye:'mao_gaze_up_eye.webp', downEye:'mao_gaze_down_eye.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
@@ -754,11 +755,12 @@ async function humCapture() {
       audio: false
     });
     v.srcObject = stream; await v.play();
-    // 背面カメラではライト（トーチ）を点けてから撮る（S2 は撮影時に
-    // フラッシュが自動で光らないため）。対応端末のみ有効。
+    // ライト（トーチ）は既定で切。点けると手前の物が明るくなり過ぎて
+    // 露出がそちらに引っ張られ、肝心の加湿器が暗くなる（実機で確認）。
+    // 調整パネルで「入」にした時だけ使う。
     const track = stream.getVideoTracks()[0];
     let torch = false;
-    if (humCamSide === 'rear' && track) {
+    if (humCamSide === 'rear' && track && localStorage.getItem('maoHumTorch') === 'on') {
       try {
         if (track.getCapabilities && track.getCapabilities().torch) {
           await track.applyConstraints({ advanced: [{ torch: true }] });
@@ -767,8 +769,7 @@ async function humCapture() {
       } catch (e) { /* トーチ非対応なら通常撮影 */ }
       try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
     }
-    // ライト点灯後にピントと露出が落ち着くまで長めに待つ（v37 の 1.2 秒では
-    // 点灯直後のピンボケになった）。
+    // ピントと露出が落ち着くまで待つ。
     await new Promise(r => setTimeout(r, 2000));
     // 静止画パイプライン（ImageCapture）が使えればそちらで撮る。ビデオ
     // フレームよりピントが合い、解像度も高い。無ければフレーム取得に fallback。
@@ -787,7 +788,21 @@ async function humCapture() {
     const scale = Math.min(1, 1600 / bw);
     const c = document.createElement('canvas');
     c.width = Math.round(bw * scale); c.height = Math.round(bh * scale);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const cx = c.getContext('2d');
+    // 暗い場面では自動で明るさを持ち上げる（ライトを使わない代わり）。
+    // 平均輝度を小さなサンプルで測り、暗い時だけ filter で持ち上げる。
+    let dark = false;
+    try {
+      const s = document.createElement('canvas'); s.width = 32; s.height = 32;
+      const sctx = s.getContext('2d');
+      sctx.drawImage(bmp, 0, 0, 32, 32);
+      const d = sctx.getImageData(0, 0, 32, 32).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 16) sum += (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+      dark = (sum / (d.length / 16)) < 55;
+    } catch (e) { dark = false; }
+    if (dark && typeof cx.filter === 'string') cx.filter = 'brightness(1.55) contrast(1.08)';
+    cx.drawImage(bmp, 0, 0, c.width, c.height);
     if (bmp.close) bmp.close();
     const url = c.toDataURL('image/jpeg', 0.82);
     return { b64: url.split(',')[1], url: url, torch: torch };
@@ -844,6 +859,13 @@ setInterval(humPoll, 60000);
 setTimeout(humPoll, 20000);
 function humSideLabel() { $('humCamSideBtn').textContent = '確認カメラ：' + (humCamSide === 'rear' ? '背面' : '前面'); }
 humSideLabel();
+function humTorchLabel() { $('humTorchBtn').textContent = 'ライト：' + (localStorage.getItem('maoHumTorch') === 'on' ? '入' : '切'); }
+humTorchLabel();
+$('humTorchBtn').addEventListener('click', () => {
+  const on = localStorage.getItem('maoHumTorch') === 'on';
+  localStorage.setItem('maoHumTorch', on ? 'off' : 'on');
+  humTorchLabel();
+});
 if (humKey()) $('camKeyIn').value = humKey();
 $('humCamSideBtn').addEventListener('click', () => {
   humCamSide = humCamSide === 'rear' ? 'front' : 'rear';
