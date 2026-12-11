@@ -187,6 +187,10 @@ const CHARS = {
   miku: { name: 'ミク',
     img: { base:'chars/miku/base.webp', blink:'chars/miku/blink.webp', smile:'chars/miku/smile.webp', pose1:'chars/miku/pose1.webp', pose2:'chars/miku/pose2.webp', pose3:'chars/miku/pose3.webp', pose4:'chars/miku/pose4.webp', pose5:'chars/miku/pose5.webp', pose6:'chars/miku/pose6.webp', pose7:'chars/miku/pose7.webp' },
     vid: { idle:'chars/miku/idle.mp4', greet:'chars/miku/greet.mp4', sleep:'chars/miku/sleep.mp4', look:'chars/miku/break_look.mp4' } },
+  rem: { name: 'レム',
+    img: { base:'chars/rem/base.webp', blink:'chars/rem/blink.webp', smile:'chars/rem/smile.webp', pose1:'chars/rem/pose1.webp', pose2:'chars/rem/pose2.webp', pose3:'chars/rem/pose3.webp', pose4:'chars/rem/pose4.webp', pose5:'chars/rem/pose5.webp', pose6:'chars/rem/pose6.webp', pose7:'chars/rem/pose7.webp' },
+    // break_look は未収録（ゆい再試行待ち）のため greet で代用
+    vid: { idle:'chars/rem/idle.mp4', greet:'chars/rem/greet.mp4', sleep:'chars/rem/sleep.mp4', look:'chars/rem/greet.mp4' } },
   // レムの break_look は品質問題で未収録（シート id 833）。届くまで greet で代用する
   rem: { name: 'レム',
     img: { base:'chars/rem/base.webp', blink:'chars/rem/blink.webp', smile:'chars/rem/smile.webp', pose1:'chars/rem/pose1.webp', pose2:'chars/rem/pose2.webp', pose3:'chars/rem/pose3.webp', pose4:'chars/rem/pose4.webp', pose5:'chars/rem/pose5.webp', pose6:'chars/rem/pose6.webp', pose7:'chars/rem/pose7.webp' },
@@ -243,6 +247,7 @@ const GREETINGS = {
   mao:  { morning: 'おはよう！今日もよろしくね', day: 'こんにちは！待ってたよ', evening: 'おかえり！おつかれさま', night: 'こんばんは。まだ起きてるの？' },
   luna: { morning: 'おはよう…ふあぁ、まだねむい', day: 'こんにちは。のんびりしよ？', evening: 'おかえりなさい。ほっと一息ついてね', night: 'こんばんは。星がきれいだね' },
   miku: { morning: 'おはよう！今日も歌うよ♪', day: 'こんにちは！調子はどう？', evening: 'おかえりなさい。おつかれさま♪', night: 'こんばんは。夜の歌、聞いてく？' },
+  rem: { morning: 'おはようございます。朝の用意ができてますよ', day: 'こんにちは。何かお手伝いしましょうか', evening: 'おかえりなさいませ。お疲れ様です', night: 'こんばんは。あまり無理しないでくださいね' },
   rem:  { morning: 'おはようございます。朝ごはんの用意ができていますよ', day: 'こんにちは。お茶をお持ちしましょうか', evening: 'おかえりなさいませ。お疲れさまでした', night: 'こんばんは。あまり無理をなさらないでくださいね' }
 };
 function greetLine() {
