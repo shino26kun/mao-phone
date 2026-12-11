@@ -176,19 +176,19 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), noteEl = $('note');
-const CHARV = '46';
+const CHARV = '47';
 const CHARS = {
   mao: { name: 'まお',
-    img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp' },
+    img: { base:'mao_base.webp', blink:'mao_blink.webp', smile:'mao_smile.webp', pose1:'mao_pose1.webp', pose2:'mao_pose2.webp', pose3:'mao_pose3.webp', pose4:'mao_pose4.webp', pose5:'mao_pose5.webp', pose6:'mao_pose6.webp', pose7:'mao_pose7.webp', sleep:'mao_sleep.webp' },
     vid: { idle:'idle.mp4', greet:'greet.mp4', sleep:'sleep.mp4', look:'break_look.mp4' } },
   luna: { name: 'ルナ',
-    img: { base:'chars/luna/base.webp', blink:'chars/luna/blink.webp', smile:'chars/luna/smile.webp', pose1:'chars/luna/pose1.webp', pose2:'chars/luna/pose2.webp', pose3:'chars/luna/pose3.webp', pose4:'chars/luna/pose4.webp', pose5:'chars/luna/pose5.webp', pose6:'chars/luna/pose6.webp', pose7:'chars/luna/pose7.webp' },
+    img: { base:'chars/luna/base.webp', blink:'chars/luna/blink.webp', smile:'chars/luna/smile.webp', pose1:'chars/luna/pose1.webp', pose2:'chars/luna/pose2.webp', pose3:'chars/luna/pose3.webp', pose4:'chars/luna/pose4.webp', pose5:'chars/luna/pose5.webp', pose6:'chars/luna/pose6.webp', pose7:'chars/luna/pose7.webp', sleep:'chars/luna/sleep.webp' },
     vid: { idle:'chars/luna/idle.mp4', greet:'chars/luna/greet.mp4', sleep:'chars/luna/sleep.mp4', look:'chars/luna/break_look.mp4' } },
   miku: { name: 'ミク',
-    img: { base:'chars/miku/base.webp', blink:'chars/miku/blink.webp', smile:'chars/miku/smile.webp', pose1:'chars/miku/pose1.webp', pose2:'chars/miku/pose2.webp', pose3:'chars/miku/pose3.webp', pose4:'chars/miku/pose4.webp', pose5:'chars/miku/pose5.webp', pose6:'chars/miku/pose6.webp', pose7:'chars/miku/pose7.webp' },
+    img: { base:'chars/miku/base.webp', blink:'chars/miku/blink.webp', smile:'chars/miku/smile.webp', pose1:'chars/miku/pose1.webp', pose2:'chars/miku/pose2.webp', pose3:'chars/miku/pose3.webp', pose4:'chars/miku/pose4.webp', pose5:'chars/miku/pose5.webp', pose6:'chars/miku/pose6.webp', pose7:'chars/miku/pose7.webp', sleep:'chars/miku/sleep.webp' },
     vid: { idle:'chars/miku/idle.mp4', greet:'chars/miku/greet.mp4', sleep:'chars/miku/sleep.mp4', look:'chars/miku/break_look.mp4' } },
   rem: { name: 'レム',
-    img: { base:'chars/rem/base.webp', blink:'chars/rem/blink.webp', smile:'chars/rem/smile.webp', pose1:'chars/rem/pose1.webp', pose2:'chars/rem/pose2.webp', pose3:'chars/rem/pose3.webp', pose4:'chars/rem/pose4.webp', pose5:'chars/rem/pose5.webp', pose6:'chars/rem/pose6.webp', pose7:'chars/rem/pose7.webp' },
+    img: { base:'chars/rem/base.webp', blink:'chars/rem/blink.webp', smile:'chars/rem/smile.webp', pose1:'chars/rem/pose1.webp', pose2:'chars/rem/pose2.webp', pose3:'chars/rem/pose3.webp', pose4:'chars/rem/pose4.webp', pose5:'chars/rem/pose5.webp', pose6:'chars/rem/pose6.webp', pose7:'chars/rem/pose7.webp', sleep:'chars/rem/sleep.webp' },
     vid: { idle:'chars/rem/idle.mp4', greet:'chars/rem/greet.mp4', sleep:'chars/rem/sleep.mp4', look:'chars/rem/break_look.mp4' } }
 };
 let charId = localStorage.getItem('maoChar') || 'mao';
@@ -287,7 +287,7 @@ addEventListener('resize', updateClock);
 // 省電力スクリーンセイバー（17:00〜翌08:30、shino 指示）：黒画面に小さい
 // キャラと時計だけをゆっくり移動表示する。ページは生き続けるので加湿器の
 // 確認撮影（60秒ポーリング）はそのまま動く。タップで5分だけ通常表示に戻る。
-let saverHoldUntil = 0, saverMoveTimer = null, saverBlinkTimer = null;
+let saverHoldUntil = 0, saverMoveTimer = null;
 function inSaverWindow() { const d = new Date(); const m = d.getHours() * 60 + d.getMinutes(); return m >= 17 * 60 || m < 8 * 60 + 30; }
 function saverClockTick() { const d = new Date(); $('saverClock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
 function moveSaver() {
@@ -303,19 +303,14 @@ function enterSaver() {
   document.body.classList.add('saver');
   document.body.classList.remove('sleeping');
   vid.pause();
-  $('saverImg').src = IMG.base;
+  $('saverImg').src = IMG.sleep;
   saverClockTick();
-  clearInterval(saverMoveTimer); clearInterval(saverBlinkTimer);
+  clearInterval(saverMoveTimer);
   saverMoveTimer = setInterval(moveSaver, 25000);
-  saverBlinkTimer = setInterval(() => {
-    if (mode !== 'saver') return;
-    $('saverImg').src = IMG.blink;
-    setTimeout(() => { if (mode === 'saver') $('saverImg').src = IMG.base; }, 170);
-  }, 3600);
 }
 function exitSaver() {
   if (mode !== 'saver') return;
-  clearInterval(saverMoveTimer); clearInterval(saverBlinkTimer);
+  clearInterval(saverMoveTimer);
   document.body.classList.remove('saver');
   goIdle();
 }
