@@ -177,7 +177,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), noteEl = $('note');
-const CHARV = '49';
+const CHARV = '50';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'chars/mao/base.webp', blink:'chars/mao/blink.webp', smile:'chars/mao/smile.webp', pose1:'chars/mao/pose1.webp', pose2:'chars/mao/pose2.webp', pose3:'chars/mao/pose3.webp', pose4:'chars/mao/pose4.webp', pose5:'chars/mao/pose5.webp', pose6:'chars/mao/pose6.webp', pose7:'chars/mao/pose7.webp', sleep:'chars/mao/sleep.webp' },
@@ -190,7 +190,16 @@ const CHARS = {
     vid: { idle:'chars/miku/idle.mp4', greet:'chars/miku/greet.mp4', sleep:'chars/miku/sleep.mp4', look:'chars/miku/break_look.mp4' } },
   rem: { name: 'レム',
     img: { base:'chars/rem/base.webp', blink:'chars/rem/blink.webp', smile:'chars/rem/smile.webp', pose1:'chars/rem/pose1.webp', pose2:'chars/rem/pose2.webp', pose3:'chars/rem/pose3.webp', pose4:'chars/rem/pose4.webp', pose5:'chars/rem/pose5.webp', pose6:'chars/rem/pose6.webp', pose7:'chars/rem/pose7.webp', sleep:'chars/rem/sleep.webp' },
-    vid: { idle:'chars/rem/idle.mp4', greet:'chars/rem/greet.mp4', sleep:'chars/rem/sleep.mp4', look:'chars/rem/break_look.mp4' } }
+    vid: { idle:'chars/rem/idle.mp4', greet:'chars/rem/greet.mp4', sleep:'chars/rem/sleep.mp4', look:'chars/rem/break_look.mp4' } },
+  bready_mao: { name: 'ブレッディ',
+    img: { base:'chars/bready_mao/base.webp', blink:'chars/bready_mao/blink.webp', smile:'chars/bready_mao/smile.webp', pose1:'chars/bready_mao/pose1.webp', pose2:'chars/bready_mao/pose2.webp', pose3:'chars/bready_mao/pose3.webp', pose4:'chars/bready_mao/pose4.webp', pose5:'chars/bready_mao/pose5.webp', pose6:'chars/bready_mao/pose6.webp', pose7:'chars/bready_mao/pose7.webp', sleep:'chars/bready_mao/sleep.webp' },
+    vid: { idle:'chars/bready_mao/idle.mp4', greet:'chars/bready_mao/greet.mp4', sleep:'chars/bready_mao/sleep.mp4', look:'chars/bready_mao/break_look.mp4' } },
+  kiri: { name: 'キリ（ゆい版）',
+    img: { base:'chars/kiri/base.webp', blink:'chars/kiri/blink.webp', smile:'chars/kiri/smile.webp', pose1:'chars/kiri/pose1.webp', pose2:'chars/kiri/pose2.webp', pose3:'chars/kiri/pose3.webp', pose4:'chars/kiri/pose4.webp', pose5:'chars/kiri/pose5.webp', pose6:'chars/kiri/pose6.webp', pose7:'chars/kiri/pose7.webp', sleep:'chars/kiri/sleep.webp' },
+    vid: { idle:'chars/kiri/idle.mp4', greet:'chars/kiri/greet.mp4', sleep:'chars/kiri/sleep.mp4', look:'chars/kiri/break_look.mp4' } },
+  kiri_mao: { name: 'キリ（まお版）',
+    img: { base:'chars/kiri_mao/base.webp', blink:'chars/kiri_mao/blink.webp', smile:'chars/kiri_mao/smile.webp', pose1:'chars/kiri_mao/pose1.webp', pose2:'chars/kiri_mao/pose2.webp', pose3:'chars/kiri_mao/pose3.webp', pose4:'chars/kiri_mao/pose4.webp', pose5:'chars/kiri_mao/pose5.webp', pose6:'chars/kiri_mao/pose6.webp', pose7:'chars/kiri_mao/pose7.webp', sleep:'chars/kiri_mao/sleep.webp' },
+    vid: { idle:'chars/kiri_mao/idle.mp4', greet:'chars/kiri_mao/greet.mp4', sleep:'chars/kiri_mao/sleep.mp4', look:'chars/kiri_mao/break_look.mp4' } }
 };
 let charId = localStorage.getItem('maoChar') || 'mao';
 if (!CHARS[charId]) charId = 'mao';
@@ -243,7 +252,10 @@ const GREETINGS = {
   mao:  { morning: 'おはよう！今日もよろしくね', day: 'こんにちは！待ってたよ', evening: 'おかえり！おつかれさま', night: 'こんばんは。まだ起きてるの？' },
   luna: { morning: 'おはよう…ふあぁ、まだねむい', day: 'こんにちは。のんびりしよ？', evening: 'おかえりなさい。ほっと一息ついてね', night: 'こんばんは。星がきれいだね' },
   miku: { morning: 'おはよう！今日も歌うよ♪', day: 'こんにちは！調子はどう？', evening: 'おかえりなさい。おつかれさま♪', night: 'こんばんは。夜の歌、聞いてく？' },
-  rem:  { morning: 'おはようございます。朝ごはんの用意ができていますよ', day: 'こんにちは。お茶をお持ちしましょうか', evening: 'おかえりなさいませ。お疲れさまでした', night: 'こんばんは。あまり無理をなさらないでくださいね' }
+  rem:  { morning: 'おはようございます。朝ごはんの用意ができていますよ', day: 'こんにちは。お茶をお持ちしましょうか', evening: 'おかえりなさいませ。お疲れさまでした', night: 'こんばんは。あまり無理をなさらないでくださいね' },
+  bready_mao: { morning: 'おはよう。焼きたてのシュトーレン、食べる？', day: 'こんにちは。おやつの時間にしよう', evening: 'おかえりなさい。温かい飲み物を用意するね', night: 'こんばんは。夜食は軽めにね' },
+  kiri: { morning: 'おはようございます！A.C.P.U.、出動します！', day: 'こんにちは！異常なしです！', evening: 'おかえりなさい！今日もお疲れさまでした！', night: 'こんばんは。夜のパトロール、行ってきます' },
+  kiri_mao: { morning: 'おはよう！プレゼント配達、開始します！', day: 'こんにちは！道案内は任せてください', evening: 'おかえりなさい！無事に帰れてよかったです', night: 'こんばんは。星明かりで道を照らしますね' }
 };
 function greetLine() {
   const h = new Date().getHours();
