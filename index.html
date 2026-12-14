@@ -157,6 +157,7 @@
     <button class="btn" id="humCamSideBtn">確認カメラ：背面</button>
     <button class="btn" id="humTorchBtn">ライト：切</button>
     <button class="btn" id="humShotBtn">加湿器を撮影</button>
+    <button class="btn" id="autoRotateBtn">自動交代：切</button>
   </div>
   <div class="dbgBtns">
     <input id="camKeyIn" type="text" placeholder="確認キー" style="flex:1;min-width:120px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font-size:13px">
@@ -177,7 +178,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), noteEl = $('note');
-const CHARV = '55';
+const CHARV = '56';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'chars/mao/base.webp', blink:'chars/mao/blink.webp', smile:'chars/mao/smile.webp', pose1:'chars/mao/pose1.webp', pose2:'chars/mao/pose2.webp', pose3:'chars/mao/pose3.webp', pose4:'chars/mao/pose4.webp', pose5:'chars/mao/pose5.webp', pose6:'chars/mao/pose6.webp', pose7:'chars/mao/pose7.webp', sleep:'chars/mao/sleep.webp' },
@@ -528,9 +529,8 @@ async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('
 keepAwake();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 
-$('charBtn').addEventListener('click', () => {
-  const order = Object.keys(CHARS);
-  charId = order[(order.indexOf(charId) + 1) % order.length];
+function switchChar(nextId) {
+  charId = nextId;
   localStorage.setItem('maoChar', charId);
   applyChar();
   still.dataset.cur = '';
@@ -541,7 +541,39 @@ $('charBtn').addEventListener('click', () => {
   say(greetLine());
   setVideo(VID.greet, false);
   setTimeout(() => { if (mode === 'greet') goIdle(); }, 6000);
+}
+$('charBtn').addEventListener('click', () => {
+  const order = Object.keys(CHARS);
+  switchChar(order[(order.indexOf(charId) + 1) % order.length]);
 });
+// 自動交代（2026-12-14 shino依頼）: 10分ごと、全キャラ一巡するまで同じキャラなし（シャッフルバッグ）
+let rotateBag = [];
+try { rotateBag = JSON.parse(localStorage.getItem('maoRotateBag') || '[]').filter(id => CHARS[id]); } catch(e) { rotateBag = []; }
+let lastRotateAt = Date.now();
+function nextRotateChar() {
+  if (!rotateBag.length) {
+    rotateBag = Object.keys(CHARS).filter(id => id !== charId);
+    for (let i = rotateBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rotateBag[i], rotateBag[j]] = [rotateBag[j], rotateBag[i]]; }
+  }
+  const next = rotateBag.pop();
+  localStorage.setItem('maoRotateBag', JSON.stringify(rotateBag));
+  return next;
+}
+function autoRotateLabel() { $('autoRotateBtn').textContent = '自動交代：' + (localStorage.getItem('maoAutoRotate') === 'on' ? '入' : '切'); }
+autoRotateLabel();
+$('autoRotateBtn').addEventListener('click', () => {
+  const on = localStorage.getItem('maoAutoRotate') === 'on';
+  localStorage.setItem('maoAutoRotate', on ? 'off' : 'on');
+  lastRotateAt = Date.now();
+  autoRotateLabel();
+});
+setInterval(() => {
+  if (localStorage.getItem('maoAutoRotate') !== 'on') return;
+  if (Date.now() - lastRotateAt < 10 * 60 * 1000) return;
+  if (mode === 'sleep' || mode === 'drowsy' || mode === 'saver') return;
+  lastRotateAt = Date.now();
+  switchChar(nextRotateChar());
+}, 60000);
 function setDebug(on) {
   debugOn = on;
   $('debug').style.display = on ? 'block' : 'none';
