@@ -177,7 +177,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), noteEl = $('note');
-const CHARV = '52';
+const CHARV = '53';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'chars/mao/base.webp', blink:'chars/mao/blink.webp', smile:'chars/mao/smile.webp', pose1:'chars/mao/pose1.webp', pose2:'chars/mao/pose2.webp', pose3:'chars/mao/pose3.webp', pose4:'chars/mao/pose4.webp', pose5:'chars/mao/pose5.webp', pose6:'chars/mao/pose6.webp', pose7:'chars/mao/pose7.webp', sleep:'chars/mao/sleep.webp' },
@@ -199,7 +199,10 @@ const CHARS = {
     vid: { idle:'chars/kiri/idle.mp4', greet:'chars/kiri/greet.mp4', sleep:'chars/kiri/sleep.mp4', look:'chars/kiri/break_look.mp4' } },
   kiri_mao: { name: 'キリ（まお版）',
     img: { base:'chars/kiri_mao/base.webp', blink:'chars/kiri_mao/blink.webp', smile:'chars/kiri_mao/smile.webp', pose1:'chars/kiri_mao/pose1.webp', pose2:'chars/kiri_mao/pose2.webp', pose3:'chars/kiri_mao/pose3.webp', pose4:'chars/kiri_mao/pose4.webp', pose5:'chars/kiri_mao/pose5.webp', pose6:'chars/kiri_mao/pose6.webp', pose7:'chars/kiri_mao/pose7.webp', sleep:'chars/kiri_mao/sleep.webp' },
-    vid: { idle:'chars/kiri_mao/idle.mp4', greet:'chars/kiri_mao/greet.mp4', sleep:'chars/kiri_mao/sleep.mp4', look:'chars/kiri_mao/break_look.mp4' } }
+    vid: { idle:'chars/kiri_mao/idle.mp4', greet:'chars/kiri_mao/greet.mp4', sleep:'chars/kiri_mao/sleep.mp4', look:'chars/kiri_mao/break_look.mp4' } },
+  yui: { name: 'ゆい',
+    img: { base:'chars/yui/base.webp', blink:'chars/yui/blink.webp', smile:'chars/yui/smile.webp', pose1:'chars/yui/pose1.webp', pose2:'chars/yui/pose2.webp', pose3:'chars/yui/pose3.webp', pose4:'chars/yui/pose4.webp', pose5:'chars/yui/pose5.webp', pose6:'chars/yui/pose6.webp', pose7:'chars/yui/pose7.webp', sleep:'chars/yui/sleep.webp' },
+    vid: { idle:'chars/yui/idle.mp4', greet:'chars/yui/greet.mp4', sleep:'chars/yui/sleep.mp4', look:'chars/yui/break_look.mp4' } }
 };
 let charId = localStorage.getItem('maoChar') || 'mao';
 if (!CHARS[charId]) charId = 'mao';
@@ -255,7 +258,8 @@ const GREETINGS = {
   rem:  { morning: 'おはようございます。朝ごはんの用意ができていますよ', day: 'こんにちは。お茶をお持ちしましょうか', evening: 'おかえりなさいませ。お疲れさまでした', night: 'こんばんは。あまり無理をなさらないでくださいね' },
   bready_mao: { morning: 'おはよう。焼きたてのシュトーレン、食べる？', day: 'こんにちは。おやつの時間にしよう', evening: 'おかえりなさい。温かい飲み物を用意するね', night: 'こんばんは。夜食は軽めにね' },
   kiri: { morning: 'おはようございます！A.C.P.U.、出動します！', day: 'こんにちは！異常なしです！', evening: 'おかえりなさい！今日もお疲れさまでした！', night: 'こんばんは。夜のパトロール、行ってきます' },
-  kiri_mao: { morning: 'おはよう！プレゼント配達、開始します！', day: 'こんにちは！道案内は任せてください', evening: 'おかえりなさい！無事に帰れてよかったです', night: 'こんばんは。星明かりで道を照らしますね' }
+  kiri_mao: { morning: 'おはよう！プレゼント配達、開始します！', day: 'こんにちは！道案内は任せてください', evening: 'おかえりなさい！無事に帰れてよかったです', night: 'こんばんは。星明かりで道を照らしますね' },
+  yui: { morning: 'おはよう。今日の予定、確認した？', day: 'こんにちは。作業は順調？', evening: 'おかえりなさい。お疲れさま', night: 'こんばんは。無理しないでね' }
 };
 function greetLine() {
   const h = new Date().getHours();
