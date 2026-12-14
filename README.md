@@ -4,7 +4,7 @@ Android One S2 に常時表示する Web マスコット。GitHub Pages で公�
 
 - 公開 URL: https://shino26kun.github.io/mao-phone/
 - 表示端末: Android One S2（常時給電前提）。加湿器の確認カメラも兼ねる
-- 現行: v54（2026-12-14）
+- 現行: v55（2026-12-14）
 
 ## キャラクター
 
