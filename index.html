@@ -182,7 +182,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), noteEl = $('note');
-const CHARV = '67';
+const CHARV = '68';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'chars/mao/base.webp', blink:'chars/mao/blink.webp', smile:'chars/mao/smile.webp', pose1:'chars/mao/pose1.webp', pose2:'chars/mao/pose2.webp', pose3:'chars/mao/pose3.webp', pose4:'chars/mao/pose4.webp', pose5:'chars/mao/pose5.webp', pose6:'chars/mao/pose6.webp', pose7:'chars/mao/pose7.webp', sleep:'chars/mao/sleep.webp' },
@@ -225,7 +225,10 @@ const CHARS = {
     vid: { idle:'chars/yui_real2/idle.mp4.enc', greet:'chars/yui_real2/greet.mp4.enc', sleep:'chars/yui_real2/sleep.mp4.enc', look:'chars/yui_real2/break_look.mp4.enc' } },
   yui_real3: { name: '実写ゆい3', encrypted: true,
     img: { base:'chars/yui_real3/base.webp.enc', blink:'chars/yui_real3/blink.webp.enc', smile:'chars/yui_real3/smile.webp.enc', pose1:'chars/yui_real3/pose1.webp.enc', pose2:'chars/yui_real3/pose2.webp.enc', pose3:'chars/yui_real3/pose3.webp.enc', pose4:'chars/yui_real3/pose4.webp.enc', pose5:'chars/yui_real3/pose5.webp.enc', pose6:'chars/yui_real3/pose6.webp.enc', pose7:'chars/yui_real3/pose7.webp.enc', sleep:'chars/yui_real3/sleep.webp.enc' },
-    vid: { idle:'chars/yui_real3/idle.mp4.enc', greet:'chars/yui_real3/greet.mp4.enc', sleep:'chars/yui_real3/sleep.mp4.enc', look:'chars/yui_real3/break_look.mp4.enc' } }
+    vid: { idle:'chars/yui_real3/idle.mp4.enc', greet:'chars/yui_real3/greet.mp4.enc', sleep:'chars/yui_real3/sleep.mp4.enc', look:'chars/yui_real3/break_look.mp4.enc' } },
+  yui_real4: { name: '実写ゆい4', encrypted: true,
+    img: { base:'chars/yui_real4/base.webp.enc', blink:'chars/yui_real4/blink.webp.enc', smile:'chars/yui_real4/smile.webp.enc', pose1:'chars/yui_real4/pose1.webp.enc', pose2:'chars/yui_real4/pose2.webp.enc', pose3:'chars/yui_real4/pose3.webp.enc', pose4:'chars/yui_real4/pose4.webp.enc', pose5:'chars/yui_real4/pose5.webp.enc', pose6:'chars/yui_real4/pose6.webp.enc', pose7:'chars/yui_real4/pose7.webp.enc', sleep:'chars/yui_real4/sleep.webp.enc' },
+    vid: { idle:'chars/yui_real4/idle.mp4.enc', greet:'chars/yui_real4/greet.mp4.enc', sleep:'chars/yui_real4/sleep.mp4.enc', look:'chars/yui_real4/break_look.mp4.enc' } }
 };
 // QR等からの合言葉受け取り: #unlock=<合言葉> をこの端末に保存し、
 // アドレスバーからフラグメントを消す（フラグメントはサーバーへ送られない）
@@ -352,7 +355,8 @@ const GREETINGS = {
   mao_real: { morning: 'おはよう。今日もよろしくね', day: 'こんにちは。待ってたよ', evening: 'おかえり。おつかれさま', night: 'こんばんは。まだ起きてるの？' },
   yui_real: { morning: 'おはよう。今日の予定、確認した？', day: 'こんにちは。作業は順調？', evening: 'おかえりなさい。お疲れさま', night: 'こんばんは。無理しないでね' },
   yui_real2: { morning: 'おはよう。今日の予定、確認した？', day: 'こんにちは。作業は順調？', evening: 'おかえりなさい。お疲れさま', night: 'こんばんは。無理しないでね' },
-  yui_real3: { morning: 'おはよう。今日の予定、確認した？', day: 'こんにちは。作業は順調？', evening: 'おかえりなさい。お疲れさま', night: 'こんばんは。無理しないでね' }
+  yui_real3: { morning: 'おはよう。今日の予定、確認した？', day: 'こんにちは。作業は順調？', evening: 'おかえりなさい。お疲れさま', night: 'こんばんは。無理しないでね' },
+  yui_real4: { morning: 'おはよう。今日の予定、確認した？', day: 'こんにちは。作業は順調？', evening: 'おかえりなさい。お疲れさま', night: 'こんばんは。無理しないでね' }
 };
 function greetLine() {
   const h = new Date().getHours();
