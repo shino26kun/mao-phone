@@ -164,7 +164,7 @@
     <button class="btn" id="camKeyBtn">キー保存</button>
   </div>
   <div class="dbgBtns">
-    <input id="secretPassIn" type="password" placeholder="実写まおの合言葉" style="flex:1;min-width:120px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font-size:13px">
+    <input id="secretPassIn" type="password" placeholder="シークレットキャラの合言葉" style="flex:1;min-width:120px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font-size:13px">
     <button class="btn" id="secretPassBtn">合言葉保存</button>
   </div>
   <div class="dbgHint">加湿器の確認撮影：まお側からリクエストが来た時だけ、選んだカメラで1枚撮って中継へ送ります（常時撮影はしません）。ライトは既定で切（点けると手前が明るくなり過ぎて加湿器が暗くなるため）。確認キーは最初に1回だけ入力してください</div>
@@ -182,7 +182,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const vid = $('vid'), still = $('still'), lean = $('lean'), noteEl = $('note');
-const CHARV = '64';
+const CHARV = '65';
 const CHARS = {
   mao: { name: 'まお',
     img: { base:'chars/mao/base.webp', blink:'chars/mao/blink.webp', smile:'chars/mao/smile.webp', pose1:'chars/mao/pose1.webp', pose2:'chars/mao/pose2.webp', pose3:'chars/mao/pose3.webp', pose4:'chars/mao/pose4.webp', pose5:'chars/mao/pose5.webp', pose6:'chars/mao/pose6.webp', pose7:'chars/mao/pose7.webp', sleep:'chars/mao/sleep.webp' },
@@ -216,7 +216,10 @@ const CHARS = {
     vid: { idle:'chars/sumire/idle.mp4', greet:'chars/sumire/greet.mp4', sleep:'chars/sumire/sleep.mp4', look:'chars/sumire/break_look.mp4' } },
   mao_real: { name: '実写まお', encrypted: true,
     img: { base:'chars/mao_real/base.webp.enc', blink:'chars/mao_real/blink.webp.enc', smile:'chars/mao_real/smile.webp.enc', pose1:'chars/mao_real/pose1.webp.enc', pose2:'chars/mao_real/pose2.webp.enc', pose3:'chars/mao_real/pose3.webp.enc', pose4:'chars/mao_real/pose4.webp.enc', pose5:'chars/mao_real/pose5.webp.enc', pose6:'chars/mao_real/pose6.webp.enc', pose7:'chars/mao_real/pose7.webp.enc', sleep:'chars/mao_real/sleep.webp.enc' },
-    vid: { idle:'chars/mao_real/idle.mp4.enc', greet:'chars/mao_real/greet.mp4.enc', sleep:'chars/mao_real/sleep.mp4.enc', look:'chars/mao_real/break_look.mp4.enc' } }
+    vid: { idle:'chars/mao_real/idle.mp4.enc', greet:'chars/mao_real/greet.mp4.enc', sleep:'chars/mao_real/sleep.mp4.enc', look:'chars/mao_real/break_look.mp4.enc' } },
+  yui_real: { name: '実写ゆい', encrypted: true,
+    img: { base:'chars/yui_real/base.webp.enc', blink:'chars/yui_real/blink.webp.enc', smile:'chars/yui_real/smile.webp.enc', pose1:'chars/yui_real/pose1.webp.enc', pose2:'chars/yui_real/pose2.webp.enc', pose3:'chars/yui_real/pose3.webp.enc', pose4:'chars/yui_real/pose4.webp.enc', pose5:'chars/yui_real/pose5.webp.enc', pose6:'chars/yui_real/pose6.webp.enc', pose7:'chars/yui_real/pose7.webp.enc', sleep:'chars/yui_real/sleep.webp.enc' },
+    vid: { idle:'chars/yui_real/idle.mp4.enc', greet:'chars/yui_real/greet.mp4.enc', sleep:'chars/yui_real/sleep.mp4.enc', look:'chars/yui_real/break_look.mp4.enc' } }
 };
 // QR等からの合言葉受け取り: #unlock=<合言葉> をこの端末に保存し、
 // アドレスバーからフラグメントを消す（フラグメントはサーバーへ送られない）
@@ -230,7 +233,7 @@ try {
 let charId = localStorage.getItem('maoChar') || 'mao';
 if (!CHARS[charId]) charId = 'mao';
 let IMG = {}, VID = {};
-// 暗号化キャラ（実写まお）: 素材は AES-GCM 暗号化ファイルで置き、合言葉を
+// 暗号化キャラ（実写まお・実写ゆい）: 素材は AES-GCM 暗号化ファイルで置き、合言葉を
 // 入れた端末だけが復号して Blob URL で表示する。合言葉はこの端末の
 // localStorage にだけ保存する。形式: "MAOENC1"+salt16+iv12+ciphertext
 // 鍵: PBKDF2-HMAC-SHA256 210000回 → AES-256-GCM
@@ -261,11 +264,11 @@ function fallbackFromEncrypted(msg) {
 async function loadEncrypted(c, seq) {
   const q = '?v=' + CHARV;
   try {
-    noteEl.textContent = '実写まおを復号中…';
+    noteEl.textContent = c.name + 'を復号中…';
     const img = {}, vidMap = {};
     for (const k in c.img) img[k] = await decryptAsset(c.img[k] + q, 'image/webp');
     for (const k in c.vid) vidMap[k] = await decryptAsset(c.vid[k] + q, 'video/mp4');
-    if (seq !== applySeq || charId !== 'mao_real') return;
+    if (seq !== applySeq || CHARS[charId] !== c) return;
     IMG = img; VID = vidMap;
     still.dataset.cur = '';
     noteEl.textContent = '';
@@ -274,7 +277,7 @@ async function loadEncrypted(c, seq) {
     else if (mode !== 'saver') setVideo(VID.idle, true);
   } catch (e) {
     if (seq !== applySeq) return;
-    fallbackFromEncrypted('実写まおの合言葉が違うみたい（調整パネルで確認してね）');
+    fallbackFromEncrypted(c.name + 'の合言葉が違うみたい（調整パネルで確認してね）');
   }
 }
 function applyChar() {
@@ -284,7 +287,7 @@ function applyChar() {
   $('charBtn').textContent = 'キャラ：' + c.name;
   if (c.encrypted) {
     IMG = {}; VID = {};
-    if (!secretPass()) { fallbackFromEncrypted('実写まおは合言葉が必要です（調整パネルで入力してね）'); return; }
+    if (!secretPass()) { fallbackFromEncrypted(c.name + 'は合言葉が必要です（調整パネルで入力してね）'); return; }
     loadEncrypted(c, applySeq);
     return;
   }
@@ -340,7 +343,8 @@ const GREETINGS = {
   kiri_mao: { morning: 'おはよう！プレゼント配達、開始します！', day: 'こんにちは！道案内は任せてください', evening: 'おかえりなさい！無事に帰れてよかったです', night: 'こんばんは。星明かりで道を照らしますね' },
   yui: { morning: 'おはよう。今日の予定、確認した？', day: 'こんにちは。作業は順調？', evening: 'おかえりなさい。お疲れさま', night: 'こんばんは。無理しないでね' },
   sumire: { morning: 'おはよう。雪みたいに静かな朝だね', day: 'こんにちは。今日もそばにいるよ', evening: 'おかえりなさい。温まってね', night: 'こんばんは。いい夢が見られますように' },
-  mao_real: { morning: 'おはよう。今日もよろしくね', day: 'こんにちは。待ってたよ', evening: 'おかえり。おつかれさま', night: 'こんばんは。まだ起きてるの？' }
+  mao_real: { morning: 'おはよう。今日もよろしくね', day: 'こんにちは。待ってたよ', evening: 'おかえり。おつかれさま', night: 'こんばんは。まだ起きてるの？' },
+  yui_real: { morning: 'おはよう。今日の予定、確認した？', day: 'こんにちは。作業は順調？', evening: 'おかえりなさい。お疲れさま', night: 'こんばんは。無理しないでね' }
 };
 function greetLine() {
   const h = new Date().getHours();
