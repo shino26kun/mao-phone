@@ -18,11 +18,16 @@
     border-radius:999px;padding:4px 12px;font-size:13px}
   #owners button.on{background:rgba(255,255,255,.85);color:#000}
   body.night #owners{opacity:.3}
+  body.bright .slide img,body.bright .slide video{filter:none}
+  body.bright #clock,body.bright #hud,body.bright #owners{opacity:.9}
+  #ctl{position:absolute;right:10px;top:8px;display:flex;gap:6px;opacity:.7}
+  #ctl button{background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 12px;font-size:13px}
+  #ctl button.on{background:rgba(255,255,255,.85);color:#000}
 </style></head><body>
 <div id="msg">読み込み中…</div>
 <div class="slide" id="a"><img alt=""><video muted playsinline style="display:none"></video></div>
 <div class="slide" id="b"><img alt=""><video muted playsinline style="display:none"></video></div>
-<div id="owners"></div>
+<div id="owners"></div><div id="ctl"><button id="brightBtn">明るく</button><button id="fsBtn">全画面</button></div>
 <div id="hud"></div><div id="clock"></div>
 <script>
 // まおフォン実写系と同じ合言葉・同じ暗号化形式（MAOENC1 / PBKDF2 210000 / AES-256-GCM）。
@@ -123,6 +128,8 @@ async function fetchHome(){
   tickClock();
 }
 document.body.addEventListener('click',()=>{ showNext(); }); // タップで次へ
+$('brightBtn').addEventListener('click',e=>{e.stopPropagation();const on=document.body.classList.toggle('bright');e.target.classList.toggle('on',on);e.target.textContent=on?'暗く戻す':'明るく';});
+$('fsBtn').addEventListener('click',e=>{e.stopPropagation();if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();});
 (async()=>{
   try{
     const plain=await decryptBuf('manifest.enc');
