@@ -124,7 +124,7 @@ function tickClock(){
 async function fetchHome(){
   try{ const j=await (await fetch(HOME_URL)).json();
     if(j&&(typeof j.humidity==='number'||typeof j.temperature==='number'))
-      home={t:j.temperature,h:j.humidity,hum:j.hum||null};
+      home={t:j.temperature,h:j.humidity,hum:j.hum?(j.hum.running?'ON':'OFF')+(typeof j.hum.watts==='number'?' '+j.hum.watts+'W':''):null};
   }catch(e){}
   tickClock();
 }
