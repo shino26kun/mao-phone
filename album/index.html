@@ -28,14 +28,14 @@
 <div class="slide" id="a"><img alt=""><video muted playsinline style="display:none"></video></div>
 <div class="slide" id="b"><img alt=""><video muted playsinline style="display:none"></video></div>
 <div id="owners"></div><div id="kinds" style="position:absolute;left:10px;top:44px;display:flex;gap:6px;opacity:.55"><button data-kind="both">両方</button><button data-kind="photo">写真のみ</button><button data-kind="video">ビデオのみ</button></div><div id="ctl"><button id="brightBtn">明るく</button><button id="fsBtn">全画面</button></div>
-<div id="hud"></div><div id="ver" style="position:absolute;right:12px;top:44px;color:#fff;opacity:.5;font-size:12px;text-shadow:0 1px 4px #000">v1.3</div><div id="clock"></div>
+<div id="hud"></div><div id="ver" style="position:absolute;right:12px;top:44px;color:#fff;opacity:.5;font-size:12px;text-shadow:0 1px 4px #000">v1.4</div><div id="clock"></div>
 <script>
 // まおフォン実写系と同じ合言葉・同じ暗号化形式（MAOENC1 / PBKDF2 210000 / AES-256-GCM）。
 // 同じ github.io オリジンに置けば、S2に保存済みの maoSecretPass がそのまま使える。
 const HOME_URL='https://script.google.com/macros/s/AKfycbxt-mKe76Ep7gF1Cqvv8UC0b8L4DIElueObqHuwIOv_C4dyrUsJXxLYVbEUq7EHJjlZ/exec?mode=indoor';
 const INTERVAL_MS=30000;
 const $=id=>document.getElementById(id);
-let items=[],allItems=[],order=[],pos=0,cur='a',timer=null,paused=false,home=null,owner='all',kind=localStorage.getItem('albumKind')||'both';
+let items=[],allItems=[],order=[],pos=0,cur='a',timer=null,paused=false,home=null,owner='all',kind=localStorage.getItem('albumKind')||'both',builtAt='';
 
 const keyCache={};
 async function decryptBuf(url){
@@ -91,7 +91,7 @@ async function showNext(){
   if(pos>=order.length) shuffle();
   const it=items[order[pos++]];
   try{
-    const plain=await decryptBuf(it.file);
+    const plain=await decryptBuf(it.file+(builtAt?'?v='+encodeURIComponent(builtAt):''));
     const next=cur==='a'?'b':'a';
     const slide=$(next), img=slide.querySelector('img'), vid=slide.querySelector('video');
     const url=URL.createObjectURL(new Blob([plain],{type:it.mime}));
@@ -134,8 +134,10 @@ $('brightBtn').addEventListener('click',e=>{e.stopPropagation();const on=documen
 $('fsBtn').addEventListener('click',e=>{e.stopPropagation();if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();});
 (async()=>{
   try{
-    const plain=await decryptBuf('manifest.enc');
-    allItems=JSON.parse(new TextDecoder().decode(plain)).items||[];
+    const plain=await decryptBuf('manifest.enc?v='+Date.now());
+    const man=JSON.parse(new TextDecoder().decode(plain));
+    builtAt=man.builtAt||'';
+    allItems=man.items||[];
     const param=new URLSearchParams(location.search).get('owner');
     owner=param||localStorage.getItem('albumOwner')||'all';
     if(owner!=='all'&&!allItems.some(i=>i.owner===owner)) owner='all';
