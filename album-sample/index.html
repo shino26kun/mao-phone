@@ -1,0 +1,57 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ホームディスプレイ サンプル</title>
+<style>
+*{box-sizing:border-box;margin:0}body{background:#0d1622;color:#fff;font-family:sans-serif;height:100vh;display:flex;overflow:hidden}
+#photo{height:100vh;aspect-ratio:9/16;object-fit:cover;flex:none}
+#panel{flex:1;background:linear-gradient(160deg,#16263c,#0d1622);padding:4vh 4vw;display:flex;flex-direction:column}
+#clock{font-size:11vh;font-weight:200;line-height:1}
+#date{font-size:2.6vh;color:#b9c9da;margin:1vh 0 3vh}
+.row{display:flex;gap:3vw;font-size:4vh;padding:2.2vh 0;border-top:1px solid rgba(255,255,255,.15)}
+.row small{display:block;font-size:2vh;color:#9fb4c4}
+.wrow{display:flex;justify-content:space-between;align-items:center;font-size:3.4vh;padding:2vh 0;border-top:1px solid rgba(255,255,255,.15)}
+.wrow .t{font-size:4.4vh}.wrow small{color:#9fb4c4;font-size:2.2vh}
+#tabs{margin-top:auto;display:flex;gap:1.2vw}
+#tabs button{flex:1;padding:2vh 0;font-size:2.8vh;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff}
+#tabs button.on{background:#e8f4f0;color:#123;border-color:transparent;font-weight:700}
+.page{display:none;flex-direction:column}.page.on{display:flex}
+table{width:100%;border-collapse:collapse;font-size:3vh}td,th{padding:1.6vh .5vw;text-align:center}
+td.today{background:#2c5f8a;border-radius:50%}
+</style></head><body>
+<img id="photo" src="sample.webp" alt="">
+<div id="panel">
+ <div id="clock">--:--</div><div id="date"></div>
+ <div class="page on" id="p-basic">
+  <div class="row"><div>18.2℃<small>室温</small></div><div>55%<small>湿度</small></div><div>加湿器 ON<small>サンプル値</small></div></div>
+  <div class="wrow"><div>今日<small>晴れ</small></div><div>☀️</div><div class="t">8℃<small>/ 1℃</small></div></div>
+  <div class="wrow"><div>明日<small>くもり</small></div><div>☁️</div><div class="t">7℃<small>/ 0℃</small></div></div>
+ </div>
+ <div class="page" id="p-weather">
+  <div class="wrow"><div>土<small>晴れ</small></div><div>☀️</div><div class="t">8℃<small>/ 1℃</small></div></div>
+  <div class="wrow"><div>日<small>くもり</small></div><div>☁️</div><div class="t">7℃<small>/ 0℃</small></div></div>
+  <div class="wrow"><div>月<small>雪</small></div><div>❄️</div><div class="t">3℃<small>/ -2℃</small></div></div>
+  <div class="wrow"><div>ゴミの日<small>明日：資源物（月曜）</small></div><div>🗑️</div><div></div></div>
+ </div>
+ <div class="page" id="p-cal"><table id="cal"></table></div>
+ <div id="tabs">
+  <button class="on" data-p="p-basic">基本</button>
+  <button data-p="p-weather">天気</button>
+  <button data-p="p-cal">カレンダー</button>
+ </div>
+</div>
+<script>
+function tick(){const d=new Date();
+ document.getElementById('clock').textContent=d.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+ document.getElementById('date').textContent=d.toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'});}
+tick();setInterval(tick,10000);
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p));});
+const now=new Date(),y=now.getFullYear(),m=now.getMonth();
+const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+let h='<tr>'+'日月火水木金土'.split('').map(d=>'<th>'+d+'</th>').join('')+'</tr><tr>';
+for(let i=0;i<first;i++)h+='<td></td>';
+for(let d=1;d<=days;d++){if((first+d-1)%7===0&&d>1)h+='</tr><tr>';
+ h+='<td'+(d===now.getDate()?' class="today"':'')+'>'+d+'</td>';}
+document.getElementById('cal').innerHTML=h+'</tr>';
+</script></body></html>
