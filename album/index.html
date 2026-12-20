@@ -10,12 +10,15 @@
   #hud{color:#fff;font-size:15px;background:rgba(0,0,0,.55);
     border-radius:999px;padding:4px 12px;white-space:nowrap;overflow:hidden}
   #hud:empty{display:none}
+  #ownerTag{color:#fff;font-size:13px;background:rgba(0,0,0,.55);
+    border-radius:999px;padding:4px 10px;white-space:nowrap;margin-left:auto}
+  #ownerTag:empty{display:none}
   #clock{color:#fff;font-size:26px;background:rgba(0,0,0,.55);
-    border-radius:999px;padding:2px 14px;margin-left:auto}
+    border-radius:999px;padding:2px 14px}
   #msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:16px;text-align:center;padding:20px}
   body.night .slide img,body.night .slide video{filter:brightness(.35)}
   body.night #clock{opacity:.55;font-size:22px}
-  body.night #hud{opacity:.55}
+  body.night #hud,body.night #ownerTag{opacity:.55}
   #topright{position:absolute;right:8px;top:8px;display:flex;gap:6px;align-items:center}
   #fsBtn{background:rgba(0,0,0,.65);color:#fff;
     border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:8px 14px;font-size:14px;white-space:nowrap}
@@ -44,9 +47,9 @@
 <div id="msg">読み込み中…</div>
 <div class="slide" id="a"><img alt=""><video muted playsinline style="display:none"></video></div>
 <div class="slide" id="b"><img alt=""><video muted playsinline style="display:none"></video></div>
-<div id="ver">v1.7</div><div id="topright"><button id="setBtn" aria-label="設定">⚙</button><button id="fsBtn">全画面</button></div>
+<div id="ver">v1.8</div><div id="topright"><button id="setBtn" aria-label="設定">⚙</button><button id="fsBtn">全画面</button></div>
 <div id="settings"><h2>メンバー</h2><div id="owners"></div><h2>写真／ビデオ</h2><div id="kinds"><button data-kind="both">両方</button><button data-kind="photo">写真のみ</button><button data-kind="video">ビデオのみ</button></div></div>
-<div id="bottombar"><div id="hud"></div><div id="ctl"><button id="brightBtn">明るく</button></div><div id="clock"></div></div>
+<div id="bottombar"><div id="hud"></div><div id="ctl"><button id="brightBtn">明るく</button></div><div id="ownerTag"></div><div id="clock"></div></div>
 <script>
 // まおフォン実写系と同じ合言葉・同じ暗号化形式（MAOENC1 / PBKDF2 210000 / AES-256-GCM）。
 // 同じ github.io オリジンに置けば、S2に保存済みの maoSecretPass がそのまま使える。
@@ -126,6 +129,7 @@ async function showNext(){
       img.style.display=''; img.src=url;
       scheduleNext(INTERVAL_MS);
     }
+    $('ownerTag').textContent=it.owner||'';
     slide.classList.add('on'); $(cur).classList.remove('on');
     const prevVid=$(cur).querySelector('video'); if(prevVid) prevVid.pause();
     cur=next;
