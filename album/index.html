@@ -16,27 +16,37 @@
   body.night .slide img,body.night .slide video{filter:brightness(.35)}
   body.night #clock{opacity:.55;font-size:22px}
   body.night #hud{opacity:.55}
-  #fsBtn{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.65);color:#fff;
-    border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:5px 12px;font-size:13px;white-space:nowrap}
-  #bottombar{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
-  #owners{display:flex;flex-wrap:wrap;gap:6px}
-  #row2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-  #kinds{display:flex;flex-wrap:wrap;gap:6px}
-  #ctl{display:flex;gap:6px;margin-left:auto}
-  #row3{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-  #owners button,#kinds button,#ctl button{background:rgba(0,0,0,.65);color:#fff;
-    border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:5px 12px;font-size:13px;white-space:nowrap}
-  #owners button.on,#kinds button.on,#ctl button.on{background:rgba(255,255,255,.92);color:#000}
-  body.night #bottombar,body.night #fsBtn{opacity:.45}
+  #topright{position:absolute;right:8px;top:8px;display:flex;gap:6px;align-items:center}
+  #fsBtn{background:rgba(0,0,0,.65);color:#fff;
+    border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:8px 14px;font-size:14px;white-space:nowrap}
+  #setBtn{background:rgba(0,0,0,.65);color:#fff;width:44px;height:44px;
+    border:1px solid rgba(255,255,255,.45);border-radius:50%;font-size:22px;line-height:1;padding:0}
+  #bottombar{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  #ctl{display:flex;gap:6px}
+  #ctl button{background:rgba(0,0,0,.65);color:#fff;
+    border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:8px 14px;font-size:14px;white-space:nowrap}
+  #ctl button.on{background:rgba(255,255,255,.92);color:#000}
+  #settings{position:absolute;right:8px;top:60px;max-width:min(320px,calc(100vw - 16px));
+    background:rgba(0,0,0,.82);border:1px solid rgba(255,255,255,.35);border-radius:16px;
+    padding:14px;color:#fff;display:none;z-index:5}
+  #settings.open{display:block}
+  #settings h2{margin:0 0 8px;font-size:15px;font-weight:normal;color:#ddd}
+  #settings h2:not(:first-child){margin-top:14px}
+  #owners,#kinds{display:flex;flex-wrap:wrap;gap:8px}
+  #owners button,#kinds button{background:rgba(255,255,255,.14);color:#fff;
+    border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:10px 16px;font-size:15px;white-space:nowrap}
+  #owners button.on,#kinds button.on{background:rgba(255,255,255,.92);color:#000}
+  body.night #bottombar,body.night #topright{opacity:.45}
   body.bright .slide img,body.bright .slide video{filter:none}
-  body.bright #bottombar,body.bright #fsBtn{opacity:1}
+  body.bright #bottombar,body.bright #topright{opacity:1}
   #ver{position:absolute;left:8px;top:8px;color:#fff;font-size:12px;background:rgba(0,0,0,.55);border-radius:999px;padding:3px 10px}
 </style></head><body>
 <div id="msg">読み込み中…</div>
 <div class="slide" id="a"><img alt=""><video muted playsinline style="display:none"></video></div>
 <div class="slide" id="b"><img alt=""><video muted playsinline style="display:none"></video></div>
-<div id="ver">v1.6</div><button id="fsBtn">全画面</button>
-<div id="bottombar"><div id="owners"></div><div id="row2"><div id="kinds"><button data-kind="both">両方</button><button data-kind="photo">写真のみ</button><button data-kind="video">ビデオのみ</button></div><div id="ctl"><button id="brightBtn">明るく</button></div></div><div id="row3"><div id="hud"></div><div id="clock"></div></div></div>
+<div id="ver">v1.7</div><div id="topright"><button id="setBtn" aria-label="設定">⚙</button><button id="fsBtn">全画面</button></div>
+<div id="settings"><h2>メンバー</h2><div id="owners"></div><h2>写真／ビデオ</h2><div id="kinds"><button data-kind="both">両方</button><button data-kind="photo">写真のみ</button><button data-kind="video">ビデオのみ</button></div></div>
+<div id="bottombar"><div id="hud"></div><div id="ctl"><button id="brightBtn">明るく</button></div><div id="clock"></div></div>
 <script>
 // まおフォン実写系と同じ合言葉・同じ暗号化形式（MAOENC1 / PBKDF2 210000 / AES-256-GCM）。
 // 同じ github.io オリジンに置けば、S2に保存済みの maoSecretPass がそのまま使える。
@@ -136,10 +146,12 @@ async function fetchHome(){
   }catch(e){}
   tickClock();
 }
-document.body.addEventListener('click',()=>{ showNext(); }); // タップで次へ
+document.body.addEventListener('click',()=>{ if($('settings').classList.contains('open')){$('settings').classList.remove('open');return;} showNext(); }); // タップで次へ（設定が開いていれば閉じる）
 document.querySelectorAll('#kinds button').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();kind=b.dataset.kind;localStorage.setItem('albumKind',kind);applyOwner();}));
 $('brightBtn').addEventListener('click',e=>{e.stopPropagation();const on=document.body.classList.toggle('bright');e.target.classList.toggle('on',on);e.target.textContent=on?'暗く戻す':'明るく';});
 $('fsBtn').addEventListener('click',e=>{e.stopPropagation();if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();});
+$('setBtn').addEventListener('click',e=>{e.stopPropagation();$('settings').classList.toggle('open');});
+$('settings').addEventListener('click',e=>e.stopPropagation());
 (async()=>{
   try{
     const plain=await decryptBuf('manifest.enc?v='+Date.now());
