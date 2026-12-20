@@ -7,33 +7,36 @@
   .slide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity 1.2s}
   .slide.on{opacity:1}
   .slide img,.slide video{max-width:100%;max-height:100%;object-fit:contain}
-  #hud{position:absolute;left:8px;bottom:8px;color:#fff;font-size:15px;background:rgba(0,0,0,.55);
-    border-radius:999px;padding:4px 12px;max-width:calc(100% - 120px);white-space:nowrap;overflow:hidden}
+  #hud{color:#fff;font-size:15px;background:rgba(0,0,0,.55);
+    border-radius:999px;padding:4px 12px;white-space:nowrap;overflow:hidden}
   #hud:empty{display:none}
-  #clock{position:absolute;right:8px;bottom:8px;color:#fff;font-size:26px;background:rgba(0,0,0,.55);
-    border-radius:999px;padding:2px 14px}
+  #clock{color:#fff;font-size:26px;background:rgba(0,0,0,.55);
+    border-radius:999px;padding:2px 14px;margin-left:auto}
   #msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:16px;text-align:center;padding:20px}
   body.night .slide img,body.night .slide video{filter:brightness(.35)}
   body.night #clock{opacity:.55;font-size:22px}
   body.night #hud{opacity:.55}
-  #topbar{position:absolute;left:8px;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+  #fsBtn{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.65);color:#fff;
+    border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:5px 12px;font-size:13px;white-space:nowrap}
+  #bottombar{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
   #owners{display:flex;flex-wrap:wrap;gap:6px}
   #row2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
   #kinds{display:flex;flex-wrap:wrap;gap:6px}
   #ctl{display:flex;gap:6px;margin-left:auto}
+  #row3{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
   #owners button,#kinds button,#ctl button{background:rgba(0,0,0,.65);color:#fff;
     border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:5px 12px;font-size:13px;white-space:nowrap}
   #owners button.on,#kinds button.on,#ctl button.on{background:rgba(255,255,255,.92);color:#000}
-  body.night #topbar{opacity:.45}
+  body.night #bottombar,body.night #fsBtn{opacity:.45}
   body.bright .slide img,body.bright .slide video{filter:none}
-  body.bright #clock,body.bright #hud,body.bright #topbar{opacity:1}
-  #ver{color:#fff;font-size:12px;background:rgba(0,0,0,.55);border-radius:999px;padding:3px 10px;align-self:flex-end}
+  body.bright #bottombar,body.bright #fsBtn{opacity:1}
+  #ver{position:absolute;left:8px;top:8px;color:#fff;font-size:12px;background:rgba(0,0,0,.55);border-radius:999px;padding:3px 10px}
 </style></head><body>
 <div id="msg">読み込み中…</div>
 <div class="slide" id="a"><img alt=""><video muted playsinline style="display:none"></video></div>
 <div class="slide" id="b"><img alt=""><video muted playsinline style="display:none"></video></div>
-<div id="topbar"><div id="owners"></div><div id="row2"><div id="kinds"><button data-kind="both">両方</button><button data-kind="photo">写真のみ</button><button data-kind="video">ビデオのみ</button></div><div id="ctl"><button id="brightBtn">明るく</button><button id="fsBtn">全画面</button></div></div><div id="ver">v1.5</div></div>
-<div id="hud"></div><div id="clock"></div>
+<div id="ver">v1.6</div><button id="fsBtn">全画面</button>
+<div id="bottombar"><div id="owners"></div><div id="row2"><div id="kinds"><button data-kind="both">両方</button><button data-kind="photo">写真のみ</button><button data-kind="video">ビデオのみ</button></div><div id="ctl"><button id="brightBtn">明るく</button></div></div><div id="row3"><div id="hud"></div><div id="clock"></div></div></div>
 <script>
 // まおフォン実写系と同じ合言葉・同じ暗号化形式（MAOENC1 / PBKDF2 210000 / AES-256-GCM）。
 // 同じ github.io オリジンに置けば、S2に保存済みの maoSecretPass がそのまま使える。
