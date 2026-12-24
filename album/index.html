@@ -47,7 +47,7 @@
 <div id="msg">読み込み中…</div>
 <div class="slide" id="a"><img alt=""><video muted playsinline style="display:none"></video></div>
 <div class="slide" id="b"><img alt=""><video muted playsinline style="display:none"></video></div>
-<div id="ver">v2.1</div><div id="topright"><button id="setBtn" aria-label="設定">⚙</button><button id="fsBtn">全画面</button></div>
+<div id="ver">v2.2</div><div id="topright"><button id="setBtn" aria-label="設定">⚙</button><button id="fsBtn">全画面</button></div>
 <div id="settings"><h2>メンバー</h2><div id="owners"></div><h2>カテゴリ</h2><div id="cats"></div><h2>写真／ビデオ</h2><div id="kinds"><button data-kind="both">両方</button><button data-kind="photo">写真のみ</button><button data-kind="video">ビデオのみ</button></div></div>
 <div id="bottombar"><div id="hud"></div><div id="ctl"><button id="brightBtn">明るく</button></div><div id="ownerTag"></div><div id="clock"></div></div>
 <script>
@@ -96,7 +96,7 @@ function applyOwner(){
 function buildOwnerButtons(){
   const counts={};
   allItems.forEach(i=>{const c=itemChar(i); if(c) counts[c]=(counts[c]||0)+1;});
-  const ORDER=['まお','まい','ゆうか','ゆい','ゆな','あかり','すみれ'];
+  const ORDER=['まお','まい','ゆうか','ゆい','ゆな','あかり','すみれ','ゆか','その他']; // その他は最後（2026-12-24追加。件数・カテゴリ併用・?char=その他 は既存メンバーと同じ）
   const chars=[...ORDER.filter(c=>counts[c]),...Object.keys(counts).filter(c=>!ORDER.includes(c)).sort((a,b)=>a.localeCompare(b,'ja'))];
   const owners=['all',...chars];
   const box=$('owners'); box.innerHTML='';
