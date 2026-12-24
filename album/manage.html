@@ -22,7 +22,8 @@
  .pills .sep{flex:0 0 auto;color:#777;font-size:13px}
  .thumb{position:relative}
  .thumb .vbadge{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:13px;padding:2px 8px;border-radius:999px;pointer-events:none}
- #preview .stage{touch-action:pan-y}
+ #preview .stage{touch-action:none;overflow:hidden}
+ #preview .stage img,#preview .stage video{will-change:transform}
  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:10px}
  .card{background:#1d1d1d;border:2px solid transparent;border-radius:12px;overflow:hidden}
  .card.sel{border-color:#e66}
@@ -205,7 +206,7 @@ async function openPreview(it){
  const url=URL.createObjectURL(new Blob([plain],{type:it.mime}));
  stage.innerHTML='';const el=document.createElement(isVideo(it)?'video':'img');
  el.src=url;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}
- stage.appendChild(el);
+ stage.appendChild(el);previewEl=el;resetZoom();
 }
 function stepPreview(d){
  const list=filtered();const idx=list.findIndex(i=>keyOf(i)===keyOf(previewItem));
@@ -230,14 +231,83 @@ $('pdel').onclick=()=>previewItem&&requestDelete([keyOf(previewItem)]);
 $('closeBtn').onclick=()=>$('preview').classList.remove('open');
 $('prevBtn').onclick=()=>stepPreview(-1);
 $('nextBtn').onclick=()=>stepPreview(1);
-// 拡大表示のスワイプで前後へ（横に50px以上、縦より横が大きいときだけ）
-{let tx=0,ty=0;
+// 拡大表示: ピンチイン/アウトで拡大縮小、拡大中はドラッグで移動、ダブルタップで等倍⇔拡大。
+// 等倍のときだけ横スワイプで前後へ移動する（拡大中はスワイプ移動しない）。
+let previewEl=null,zScale=1,zX=0,zY=0;
+function applyZoom(){
+ if(!previewEl)return;
  const stage=$('stage');
- stage.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
- stage.addEventListener('touchend',e=>{
-  const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
-  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)stepPreview(dx<0?1:-1);
+ const maxX=Math.max(0,(previewEl.offsetWidth*zScale-stage.clientWidth)/2);
+ const maxY=Math.max(0,(previewEl.offsetHeight*zScale-stage.clientHeight)/2);
+ zX=Math.max(-maxX,Math.min(maxX,zX));zY=Math.max(-maxY,Math.min(maxY,zY));
+ previewEl.style.transform=`translate(${zX}px,${zY}px) scale(${zScale})`;
+}
+function resetZoom(){zScale=1;zX=0;zY=0;applyZoom();}
+{const stage=$('stage');
+ let mode='',sx=0,sy=0,st=0,lastTap=0;
+ let pinchDist=0,pinchScale=1,pinchMidX=0,pinchMidY=0,pinchZX=0,pinchZY=0;
+ let dragX=0,dragY=0,dragZX=0,dragZY=0,moved=false;
+ const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+ stage.addEventListener('touchstart',e=>{
+  if(e.touches.length===2){
+   mode='pinch';pinchDist=dist(e.touches);pinchScale=zScale;
+   pinchMidX=(e.touches[0].clientX+e.touches[1].clientX)/2;
+   pinchMidY=(e.touches[0].clientY+e.touches[1].clientY)/2;
+   pinchZX=zX;pinchZY=zY;
+  }else if(e.touches.length===1){
+   mode='single';sx=dragX=e.touches[0].clientX;sy=dragY=e.touches[0].clientY;
+   st=Date.now();dragZX=zX;dragZY=zY;moved=false;
+  }
  },{passive:true});
+ stage.addEventListener('touchmove',e=>{
+  if(mode==='pinch'&&e.touches.length===2){
+   e.preventDefault();
+   zScale=Math.max(1,Math.min(5,pinchScale*dist(e.touches)/pinchDist));
+   const mx=(e.touches[0].clientX+e.touches[1].clientX)/2;
+   const my=(e.touches[0].clientY+e.touches[1].clientY)/2;
+   zX=pinchZX+(mx-pinchMidX);zY=pinchZY+(my-pinchMidY);
+   if(zScale===1){zX=0;zY=0;}
+   applyZoom();
+  }else if(mode==='single'&&e.touches.length===1&&zScale>1){
+   e.preventDefault();
+   const dx=e.touches[0].clientX-dragX,dy=e.touches[0].clientY-dragY;
+   if(Math.abs(dx)+Math.abs(dy)>4)moved=true;
+   zX=dragZX+dx;zY=dragZY+dy;applyZoom();
+  }
+ },{passive:false});
+ stage.addEventListener('touchend',e=>{
+  if(mode==='pinch'){
+   if(e.touches.length===0){mode='';if(zScale<1.05)resetZoom();}
+   else if(e.touches.length===1){ // 片指が残ったらドラッグへ引き継ぐ
+    mode='single';sx=dragX=e.touches[0].clientX;sy=dragY=e.touches[0].clientY;
+    st=Date.now();dragZX=zX;dragZY=zY;moved=true;
+   }
+   return;
+  }
+  if(mode!=='single'||e.touches.length)return;
+  mode='';
+  const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;
+  const quick=Date.now()-st<350;
+  if(quick&&Math.abs(dx)<12&&Math.abs(dy)<12){ // タップ: ダブルタップで等倍⇔2.5倍
+   const now=Date.now();
+   if(now-lastTap<350){lastTap=0;if(zScale>1)resetZoom();else{zScale=2.5;applyZoom();}}
+   else lastTap=now;
+   return;
+  }
+  if(zScale===1&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)stepPreview(dx<0?1:-1);
+ },{passive:true});
+ // マウスでも: ホイールで拡大縮小、拡大中はドラッグで移動、ダブルクリックで等倍⇔拡大
+ stage.addEventListener('wheel',e=>{
+  e.preventDefault();
+  zScale=Math.max(1,Math.min(5,zScale*(e.deltaY<0?1.15:1/1.15)));
+  if(zScale===1){zX=0;zY=0;}
+  applyZoom();
+ },{passive:false});
+ let mouseDown=false,mx0=0,my0=0,mzx=0,mzy=0;
+ stage.addEventListener('mousedown',e=>{if(zScale>1){mouseDown=true;mx0=e.clientX;my0=e.clientY;mzx=zX;mzy=zY;}});
+ addEventListener('mousemove',e=>{if(mouseDown){zX=mzx+e.clientX-mx0;zY=mzy+e.clientY-my0;applyZoom();}});
+ addEventListener('mouseup',()=>mouseDown=false);
+ stage.addEventListener('dblclick',()=>{if(zScale>1)resetZoom();else{zScale=2.5;applyZoom();}});
 }
 document.addEventListener('keydown',e=>{
  if(!$('preview').classList.contains('open'))return;
@@ -264,7 +334,7 @@ $('openBtn').onclick=async()=>{
   const plain=await decryptBuf('manifest.enc?v='+Date.now());
   const man=JSON.parse(new TextDecoder().decode(plain));builtAt=man.builtAt||'';items=man.items||[];
   localStorage.setItem('maoSecretPass',pass);
-  page=1;render();$('msg').textContent='写真をタップすると大きく見られるよ。不要なものは選んで外してね。';
+  page=1;render();$('msg').textContent='写真をタップすると大きく見られるよ。拡大表示はピンチで拡大縮小、ダブルタップで戻るよ。不要なものは選んで外してね。';
  }catch(e){$('msg').textContent='開けなかったよ。合言葉を確認してね。';}
 };
 if($('pass').value) $('openBtn').click();
