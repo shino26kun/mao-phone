@@ -117,7 +117,9 @@ function renderPills(){
  // キャラ段は表示+アルバム適用後。固定順、居るキャラだけ、その他は最後
  const l2=byOwner(l1);
  const present=[...new Set(items.map(charOf))];
- const chars=CHAR_ORDER.filter(c=>present.includes(c)).concat(present.filter(c=>!CHAR_ORDER.includes(c)).sort((a,b)=>a.localeCompare(b,'ja')));
+ const chars=CHAR_ORDER.filter(c=>c!=='その他'&&present.includes(c))
+  .concat(present.filter(c=>!CHAR_ORDER.includes(c)).sort((a,b)=>a.localeCompare(b,'ja')))
+  .concat(present.includes('その他')?['その他']:[]);
  pillRow('charPills',[['','全員',l2.length],...chars.map(c=>[c,c,l2.filter(i=>charOf(i)===c).length])],fChar,v=>fChar=v);
  // カテゴリ段は表示+アルバム+キャラ適用後。タグは総件数の多い順に動的生成
  const l3=byChar(l2);
