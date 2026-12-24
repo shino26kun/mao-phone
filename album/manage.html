@@ -44,7 +44,7 @@
  #preview img,#preview video{max-width:100%;max-height:100%;object-fit:contain}
 </style></head><body>
 <header>
- <h1>セーバー画像 一覧・整理 <span class="ver">v1.2</span> <span id="count"></span></h1>
+ <h1>セーバー画像 一覧・整理 <span class="ver">v1.3</span> <span id="count"></span></h1>
  <div id="filterBar"><button id="filterToggle" aria-expanded="false">絞り込み ▸</button><span id="filterSummary"></span></div>
  <div id="filters">
  <div class="row">
@@ -70,13 +70,13 @@
 <script>
 const DELETE_URL='https://script.google.com/macros/s/AKfycbxt-mKe76Ep7gF1Cqvv8UC0b8L4DIElueObqHuwIOv_C4dyrUsJXxLYVbEUq7EHJjlZ/exec';
 const PAGE_SIZE=24;
-const CHAR_ORDER=['まお','まい','ゆうか','ゆい','ゆな','あかり','すみれ','ゆか','その他'];
+const CHAR_ORDER=['まお','まい','まい旧','ゆうか','ゆうか旧','ゆい','ゆな','あかり','すみれ','ゆか','その他'];
 // アルバムはまお・ゆい・あかりの3つだけ。manifestのownerはキャラ単位で入っている分があるため、
 // ここでアルバムへ寄せる（まい・ゆうか・その他一部=まおアルバム、ゆな・ゆか=ゆいアルバム、すみれ=あかりアルバム）。
 // owner=その他 は、ゆい分（other-*.webp）とあかり分（added-*.webp）が混在する（2026-12-24時点）。
 const ALBUMS=['まお','ゆい','あかり'];
 const albumOf=i=>{
- if(i.owner==='まお'||i.owner==='まい')return 'まお';
+ if(i.owner==='まお'||i.owner==='まい'||i.owner==='ゆうか')return 'まお';
  if(i.owner==='ゆい'||i.owner==='ゆな'||i.owner==='ゆか')return 'ゆい';
  if(i.owner==='あかり'||i.owner==='すみれ')return 'あかり';
  if(i.owner==='その他')return i.name.startsWith('other-')?'ゆい':'あかり';
