@@ -15,6 +15,14 @@
  button.danger{background:#7a1f1f;border-color:#c66}
  button:disabled{opacity:.45}
  #msg{margin-top:8px;color:#ccc;font-size:14px}
+ #filterBar{display:flex;gap:8px;align-items:center;margin:6px 0}
+ #filterSummary{color:#bbb;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #filters{display:none}
+ #filters.open{display:block}
+ .pills .sep{flex:0 0 auto;color:#777;font-size:13px}
+ .thumb{position:relative}
+ .thumb .vbadge{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:13px;padding:2px 8px;border-radius:999px;pointer-events:none}
+ #preview .stage{touch-action:pan-y}
  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:10px}
  .card{background:#1d1d1d;border:2px solid transparent;border-radius:12px;overflow:hidden}
  .card.sel{border-color:#e66}
@@ -34,6 +42,8 @@
 </style></head><body>
 <header>
  <h1>セーバー画像 一覧・整理 <span id="count"></span></h1>
+ <div id="filterBar"><button id="filterToggle" aria-expanded="false">絞り込み ▸</button><span id="filterSummary"></span></div>
+ <div id="filters">
  <div class="row">
   <input id="pass" type="password" placeholder="合言葉" autocomplete="current-password">
   <button id="openBtn">開く</button>
@@ -47,6 +57,7 @@
  <div class="pills" id="ownerPills"><span class="lab">アルバム</span></div>
  <div class="pills" id="charPills"><span class="lab">キャラ</span></div>
  <div class="pills" id="catPills"><span class="lab">カテゴリ</span></div>
+ </div>
  <div id="msg">合言葉を入れて開いてね。削除は公開解除で、元のアルバム画像は消えないよ。反映は5分ぐらいかかることがあるよ。</div>
 </header>
 <main id="grid"></main>
@@ -56,7 +67,18 @@
 <script>
 const DELETE_URL='https://script.google.com/macros/s/AKfycbxt-mKe76Ep7gF1Cqvv8UC0b8L4DIElueObqHuwIOv_C4dyrUsJXxLYVbEUq7EHJjlZ/exec';
 const PAGE_SIZE=24;
-const CHAR_ORDER=['まお','まい','ゆうか','ゆい','ゆな','あかり','すみれ','その他'];
+const CHAR_ORDER=['まお','まい','ゆうか','ゆい','ゆな','あかり','すみれ','ゆか','その他'];
+// アルバムはまお・ゆい・あかりの3つだけ。manifestのownerはキャラ単位で入っている分があるため、
+// ここでアルバムへ寄せる（まい・ゆうか・その他一部=まおアルバム、ゆな・ゆか=ゆいアルバム、すみれ=あかりアルバム）。
+// owner=その他 は、ゆい分（other-*.webp）とあかり分（added-*.webp）が混在する（2026-12-24時点）。
+const ALBUMS=['まお','ゆい','あかり'];
+const albumOf=i=>{
+ if(i.owner==='まお'||i.owner==='まい')return 'まお';
+ if(i.owner==='ゆい'||i.owner==='ゆな'||i.owner==='ゆか')return 'ゆい';
+ if(i.owner==='あかり'||i.owner==='すみれ')return 'あかり';
+ if(i.owner==='その他')return i.name.startsWith('other-')?'ゆい':'あかり';
+ return i.owner||'';
+};
 const $=id=>document.getElementById(id);
 let items=[],builtAt='',pass='',selected=new Set(),previewItem=null,observer=null,page=1;
 let fType='',fOwner='',fChar='',fCat=''; // ''=全部/全員/全て、fCat='未分類'可
@@ -88,13 +110,19 @@ async function loadThumb(card,it){
   const url=URL.createObjectURL(new Blob([plain],{type:it.mime}));
   const box=card.querySelector('.thumb'); box.innerHTML='';
   const el=document.createElement(isVideo(it)?'video':'img');
-  el.src=url; if(el.tagName==='VIDEO'){el.muted=true;el.playsInline=true;el.preload='metadata';}
+  el.src=url;
+  if(el.tagName==='VIDEO'){
+   el.muted=true;el.playsInline=true;el.preload='auto';
+   // metadataだけだと真っ黒なままの端末があるので、少し先のフレームへ寄せて絵を出す
+   el.addEventListener('loadedmetadata',()=>{try{el.currentTime=Math.min(0.5,(el.duration||1)/2);}catch(e){}},{once:true});
+  }
   box.appendChild(el);
+  if(isVideo(it)){const b=document.createElement('span');b.className='vbadge';b.textContent='▶ 動画';box.appendChild(b);}
  }catch(e){card.querySelector('.thumb').textContent='読めない';}
 }
 // まおアルバム方式: 段ごとに母集団を絞って件数を再計算する
 const byType=list=>list.filter(i=>!fType||(fType==='video'?isVideo(i):!isVideo(i)));
-const byOwner=list=>list.filter(i=>!fOwner||i.owner===fOwner);
+const byOwner=list=>list.filter(i=>!fOwner||albumOf(i)===fOwner);
 const byChar=list=>list.filter(i=>!fChar||charOf(i)===fChar);
 const byCat=list=>list.filter(i=>!fCat||(fCat==='未分類'?!(i.cat||[]).length:(i.cat||[]).includes(fCat)));
 function filtered(){
@@ -107,6 +135,7 @@ function filtered(){
 function pillRow(elId,entries,current,onPick){
  const el=$(elId); el.querySelectorAll('.pill').forEach(p=>p.remove());
  entries.forEach(([val,label,count])=>{
+  if(val==='__sep'){const sp=document.createElement('span');sp.className='sep';sp.textContent='｜';el.appendChild(sp);return;}
   const b=document.createElement('button');b.className='pill'+(val===current?' on':'');
   b.textContent=`${label} ${count}`;b.onclick=()=>{onPick(val);page=1;render();window.scrollTo(0,0);};
   el.appendChild(b);
@@ -117,15 +146,20 @@ function renderPills(){
  pillRow('typePills',[['','全部',items.length],['image','画像',items.filter(i=>!isVideo(i)).length],['video','動画',items.filter(isVideo).length]],fType,v=>fType=v);
  // アルバム段は表示段適用後
  const l1=byType(items);
- const owners=[...new Set(items.map(i=>i.owner))].sort((a,b)=>a.localeCompare(b,'ja'));
- pillRow('ownerPills',[['','全部',l1.length],...owners.map(o=>[o,o,l1.filter(i=>i.owner===o).length])],fOwner,v=>fOwner=v);
+ pillRow('ownerPills',[['','全部',l1.length],...ALBUMS.map(o=>[o,o+'アルバム',l1.filter(i=>albumOf(i)===o).length])],fOwner,v=>{fOwner=v;
+  // 選んだアルバムに居ないキャラを選んでいたらキャラ絞り込みを外す
+  if(fChar&&!byOwner(l1).some(i=>charOf(i)===fChar))fChar='';});
  // キャラ段は表示+アルバム適用後。固定順、居るキャラだけ、その他は最後
  const l2=byOwner(l1);
  const present=[...new Set(items.map(charOf))];
  const chars=CHAR_ORDER.filter(c=>c!=='その他'&&present.includes(c))
   .concat(present.filter(c=>!CHAR_ORDER.includes(c)).sort((a,b)=>a.localeCompare(b,'ja')))
   .concat(present.includes('その他')?['その他']:[]);
- pillRow('charPills',[['','全員',l2.length],...chars.map(c=>[c,c,l2.filter(i=>charOf(i)===c).length])],fChar,v=>fChar=v);
+ // キャラはメンバー＋その他の形。その他の前に区切りを入れる
+ const members=chars.filter(c=>c!=='その他');
+ pillRow('charPills',[['','全員',l2.length],...members.map(c=>[c,c,l2.filter(i=>charOf(i)===c).length]),
+  ...(chars.includes('その他')?[['__sep','その他','']]:[]),
+  ...(chars.includes('その他')?[['その他','その他',l2.filter(i=>charOf(i)==='その他').length]]:[])],fChar,v=>fChar=v);
  // カテゴリ段は表示+アルバム+キャラ適用後。タグは総件数の多い順に動的生成
  const l3=byChar(l2);
  const totals={};items.forEach(i=>(i.cat||[]).forEach(t=>totals[t]=(totals[t]||0)+1));
@@ -135,6 +169,8 @@ function renderPills(){
 }
 function render(){
  renderPills();
+ const parts=[fType==='video'?'動画':fType==='image'?'画像':'',fOwner?fOwner+'アルバム':'',fChar,fCat,$('q').value.trim()?'「'+$('q').value.trim()+'」':''].filter(Boolean);
+ $('filterSummary').textContent=parts.length?parts.join('・'):'絞り込みなし';
  const list=filtered();
  const pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));
  if(page>pages)page=pages;
@@ -194,9 +230,33 @@ $('pdel').onclick=()=>previewItem&&requestDelete([keyOf(previewItem)]);
 $('closeBtn').onclick=()=>$('preview').classList.remove('open');
 $('prevBtn').onclick=()=>stepPreview(-1);
 $('nextBtn').onclick=()=>stepPreview(1);
+// 拡大表示のスワイプで前後へ（横に50px以上、縦より横が大きいときだけ）
+{let tx=0,ty=0;
+ const stage=$('stage');
+ stage.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
+ stage.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
+  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)stepPreview(dx<0?1:-1);
+ },{passive:true});
+}
+document.addEventListener('keydown',e=>{
+ if(!$('preview').classList.contains('open'))return;
+ if(e.key==='ArrowRight')stepPreview(1);
+ else if(e.key==='ArrowLeft')stepPreview(-1);
+ else if(e.key==='Escape')$('preview').classList.remove('open');
+});
 $('pageSelBtn').onclick=()=>{filtered().slice((page-1)*PAGE_SIZE,page*PAGE_SIZE).forEach(i=>selected.add(keyOf(i)));render();};
 $('clearSelBtn').onclick=()=>{selected.clear();render();};
 ['sort','q'].forEach(id=>$(id).addEventListener('input',()=>{page=1;render();}));
+// 選択部分の折り畳み（表示領域が狭い端末では最初から畳む。開閉は端末に覚える）
+function setFilters(open){
+ $('filters').classList.toggle('open',open);
+ $('filterToggle').textContent=open?'絞り込み ▾':'絞り込み ▸';
+ $('filterToggle').setAttribute('aria-expanded',String(open));
+ try{localStorage.setItem('manageFiltersOpen',open?'1':'0');}catch(e){}
+}
+$('filterToggle').onclick=()=>setFilters(!$('filters').classList.contains('open'));
+setFilters((localStorage.getItem('manageFiltersOpen')??(innerWidth>=700?'1':'0'))==='1');
 $('openBtn').onclick=async()=>{
  pass=$('pass').value; if(!pass){$('msg').textContent='合言葉を入れてね。';return;}
  $('msg').textContent='読み込み中…';
