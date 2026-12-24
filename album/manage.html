@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>セーバー画像 一覧・整理</title>
+<style>
+ body{margin:0;font-family:sans-serif;background:#111;color:#eee}
+ header{position:sticky;top:0;background:rgba(20,20,20,.95);padding:10px;z-index:5}
+ h1{font-size:18px;margin:0 0 8px}
+ .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+ select,input,button{font-size:16px;padding:9px 12px;border-radius:999px;border:1px solid #666;background:#222;color:#fff}
+ button.danger{background:#7a1f1f;border-color:#c66}
+ button:disabled{opacity:.45}
+ #msg{margin-top:8px;color:#ccc;font-size:14px}
+ #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:10px}
+ .card{background:#1d1d1d;border:2px solid transparent;border-radius:12px;overflow:hidden}
+ .card.sel{border-color:#e66}
+ .thumb{aspect-ratio:9/13;background:#000;display:flex;align-items:center;justify-content:center;cursor:pointer}
+ .thumb img,.thumb video{width:100%;height:100%;object-fit:cover}
+ .meta{padding:7px;font-size:12px;line-height:1.45;word-break:break-all}
+ .meta label{display:flex;gap:6px;align-items:center;font-size:14px}
+ #preview{position:fixed;inset:0;background:rgba(0,0,0,.94);display:none;z-index:10;flex-direction:column}
+ #preview.open{display:flex}
+ #preview .bar{padding:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+ #preview .stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+ #preview img,#preview video{max-width:100%;max-height:100%;object-fit:contain}
+</style></head><body>
+<header>
+ <h1>セーバー画像 一覧・整理 <span id="count"></span></h1>
+ <div class="row">
+  <input id="pass" type="password" placeholder="合言葉" autocomplete="current-password">
+  <button id="openBtn">開く</button>
+  <select id="char"><option value="">全員</option></select>
+  <select id="cat"><option value="">全カテゴリ</option></select>
+  <input id="q" type="search" placeholder="名前で絞り込み">
+  <button id="delBtn" class="danger" disabled>選んだ分をセーバーから外す</button>
+ </div>
+ <div id="msg">合言葉を入れて開いてね。削除は公開解除で、元のアルバム画像は消えないよ。反映は5分ぐらいかかることがあるよ。</div>
+</header>
+<main id="grid"></main>
+<div id="preview"><div class="bar"><button id="closeBtn">閉じる</button><span id="pmeta"></span><button id="pdel" class="danger">これをセーバーから外す</button></div><div class="stage" id="stage"></div></div>
+<script>
+const DELETE_URL='https://script.google.com/macros/s/AKfycbxt-mKe76Ep7gF1Cqvv8UC0b8L4DIElueObqHuwIOv_C4dyrUsJXxLYVbEUq7EHJjlZ/exec';
+const $=id=>document.getElementById(id);
+let items=[],builtAt='',pass='',selected=new Set(),previewItem=null,observer=null;
+const keyOf=i=>i.char&&i.char!==i.owner?`${i.owner}/${i.char}/${i.name}`:`${i.owner}/${i.name}`;
+const charOf=i=>i.char||i.owner||'';
+$('pass').value=localStorage.getItem('maoSecretPass')||'';
+const keyCache={};
+async function decryptBuf(url){
+ const buf=new Uint8Array(await (await fetch(url)).arrayBuffer());
+ if(new TextDecoder().decode(buf.slice(0,7))!=='MAOENC1') throw new Error('bad');
+ const saltHex=[...buf.slice(7,23)].map(b=>b.toString(16).padStart(2,'0')).join('');
+ if(!keyCache[saltHex]){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  keyCache[saltHex]=await crypto.subtle.deriveKey({name:'PBKDF2',salt:buf.slice(7,23),iterations:210000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+ }
+ return crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(23,35)},keyCache[saltHex],buf.slice(35));
+}
+async function loadThumb(card,it){
+ if(card.dataset.loaded) return; card.dataset.loaded='1';
+ try{
+  const plain=await decryptBuf(it.file+(builtAt?'?v='+encodeURIComponent(builtAt):''));
+  const url=URL.createObjectURL(new Blob([plain],{type:it.mime}));
+  const box=card.querySelector('.thumb'); box.innerHTML='';
+  const el=document.createElement((it.mime||'').startsWith('video/')?'video':'img');
+  el.src=url; if(el.tagName==='VIDEO'){el.muted=true;el.playsInline=true;el.preload='metadata';}
+  box.appendChild(el);
+ }catch(e){card.querySelector('.thumb').textContent='読めない';}
+}
+function filtered(){
+ const c=$('char').value,cat=$('cat').value,q=$('q').value.trim().toLowerCase();
+ return items.filter(i=>(!c||charOf(i)===c)&&(!cat||(i.cat||[]).includes(cat)||(cat==='未分類'&&!(i.cat||[]).length))&&(!q||keyOf(i).toLowerCase().includes(q)));
+}
+function render(){
+ const list=filtered(); $('count').textContent=`（${list.length} / ${items.length}点）`;
+ const grid=$('grid'); grid.innerHTML='';
+ if(observer) observer.disconnect();
+ observer=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)loadThumb(e.target,e.target._item)}),{rootMargin:'600px'});
+ list.forEach(it=>{
+  const k=keyOf(it),card=document.createElement('div');card.className='card'+(selected.has(k)?' sel':'');card._item=it;
+  card.innerHTML=`<div class="thumb">…</div><div class="meta"><label><input type="checkbox" ${selected.has(k)?'checked':''}> 選ぶ</label><div></div></div>`;
+  card.querySelector('.meta div').textContent=`${charOf(it)}${it.cat&&it.cat.length?'・'+it.cat.join('・'):''}\n${it.name}`;
+  card.querySelector('.thumb').onclick=()=>openPreview(it);
+  card.querySelector('input').onchange=e=>{e.target.checked?selected.add(k):selected.delete(k);card.classList.toggle('sel',e.target.checked);updateDel();};
+  grid.appendChild(card);observer.observe(card);
+ });
+ updateDel();
+}
+function updateDel(){$('delBtn').disabled=!selected.size;$('delBtn').textContent=selected.size?`選んだ${selected.size}点をセーバーから外す`:'選んだ分をセーバーから外す';}
+async function openPreview(it){
+ previewItem=it;$('pmeta').textContent=keyOf(it);$('preview').classList.add('open');
+ const stage=$('stage');stage.innerHTML='読み込み中…';
+ const plain=await decryptBuf(it.file+(builtAt?'?v='+encodeURIComponent(builtAt):''));
+ const url=URL.createObjectURL(new Blob([plain],{type:it.mime}));
+ stage.innerHTML='';const el=document.createElement((it.mime||'').startsWith('video/')?'video':'img');
+ el.src=url;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}
+ stage.appendChild(el);
+}
+async function requestDelete(keys){
+ if(!keys.length)return;
+ if(!confirm(`${keys.length}点をセーバーから外す？\n元のアルバム画像は消えないよ。`))return;
+ $('msg').textContent='削除を受け付けているよ…';
+ try{
+  const r=await fetch(DELETE_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({mode:'albumdelete',pass,keys})});
+  const j=await r.json();
+  if(!j.ok) throw new Error(j.stage||'ng');
+  keys.forEach(k=>selected.delete(k));
+  items=items.filter(i=>!keys.includes(keyOf(i)));
+  $('preview').classList.remove('open');render();
+  $('msg').textContent=`${keys.length}点の削除を受け付けたよ。セーバーとホームディスプレイへは5分ぐらいで反映されるよ。`;
+ }catch(e){$('msg').textContent='削除を受け付けられなかったよ。合言葉と通信を確認してね。';}
+}
+$('delBtn').onclick=()=>requestDelete([...selected]);
+$('pdel').onclick=()=>previewItem&&requestDelete([keyOf(previewItem)]);
+$('closeBtn').onclick=()=>$('preview').classList.remove('open');
+['char','cat','q'].forEach(id=>$(id).addEventListener('input',render));
+$('openBtn').onclick=async()=>{
+ pass=$('pass').value; if(!pass){$('msg').textContent='合言葉を入れてね。';return;}
+ $('msg').textContent='読み込み中…';
+ try{
+  const plain=await decryptBuf('manifest.enc?v='+Date.now());
+  const man=JSON.parse(new TextDecoder().decode(plain));builtAt=man.builtAt||'';items=man.items||[];
+  localStorage.setItem('maoSecretPass',pass);
+  const chars=[...new Set(items.map(charOf))].sort((a,b)=>a.localeCompare(b,'ja'));
+  $('char').innerHTML='<option value="">全員</option>'+chars.map(c=>`<option>${c}</option>`).join('');
+  const cats=[...new Set(items.flatMap(i=>i.cat||[]))].sort((a,b)=>a.localeCompare(b,'ja'));cats.push('未分類');
+  $('cat').innerHTML='<option value="">全カテゴリ</option>'+cats.map(c=>`<option>${c}</option>`).join('');
+  render();$('msg').textContent='写真をタップすると大きく見られるよ。不要なものは選んで外してね。';
+ }catch(e){$('msg').textContent='開けなかったよ。合言葉を確認してね。';}
+};
+if($('pass').value) $('openBtn').click();
+</script></body></html>
