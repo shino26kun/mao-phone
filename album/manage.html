@@ -6,6 +6,7 @@
  body{margin:0;font-family:sans-serif;background:#111;color:#eee}
  header{position:sticky;top:0;background:rgba(20,20,20,.96);padding:10px;z-index:5}
  h1{font-size:18px;margin:0 0 8px}
+ h1 .ver{font-size:12px;color:#999;font-weight:normal}
  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
  .pills{display:flex;gap:6px;overflow-x:auto;padding:3px 0;align-items:center;scrollbar-width:thin}
  .pills .lab{flex:0 0 auto;font-size:13px;color:#bbb;min-width:52px}
@@ -42,7 +43,7 @@
  #preview img,#preview video{max-width:100%;max-height:100%;object-fit:contain}
 </style></head><body>
 <header>
- <h1>セーバー画像 一覧・整理 <span id="count"></span></h1>
+ <h1>セーバー画像 一覧・整理 <span class="ver">v1.1</span> <span id="count"></span></h1>
  <div id="filterBar"><button id="filterToggle" aria-expanded="false">絞り込み ▸</button><span id="filterSummary"></span></div>
  <div id="filters">
  <div class="row">
