@@ -4,9 +4,13 @@
 <title>セーバー画像 一覧・整理</title>
 <style>
  body{margin:0;font-family:sans-serif;background:#111;color:#eee}
- header{position:sticky;top:0;background:rgba(20,20,20,.95);padding:10px;z-index:5}
+ header{position:sticky;top:0;background:rgba(20,20,20,.96);padding:10px;z-index:5}
  h1{font-size:18px;margin:0 0 8px}
- .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+ .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+ .pills{display:flex;gap:6px;overflow-x:auto;padding:3px 0;align-items:center;scrollbar-width:thin}
+ .pills .lab{flex:0 0 auto;font-size:13px;color:#bbb;min-width:52px}
+ .pill{flex:0 0 auto;font-size:14px;padding:7px 12px;border-radius:999px;border:1px solid #666;background:#222;color:#fff;cursor:pointer}
+ .pill.on{background:#e8e8e8;color:#111;border-color:#fff;font-weight:bold}
  select,input,button{font-size:16px;padding:9px 12px;border-radius:999px;border:1px solid #666;background:#222;color:#fff}
  button.danger{background:#7a1f1f;border-color:#c66}
  button:disabled{opacity:.45}
@@ -18,6 +22,10 @@
  .thumb img,.thumb video{width:100%;height:100%;object-fit:cover}
  .meta{padding:7px;font-size:12px;line-height:1.45;word-break:break-all}
  .meta label{display:flex;gap:6px;align-items:center;font-size:14px}
+ #pager{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;padding:12px}
+ #pager button{min-width:44px;padding:8px 10px}
+ #pager button.on{background:#e8e8e8;color:#111;font-weight:bold}
+ #range{text-align:center;color:#ccc;padding:0 10px 18px;font-size:14px}
  #preview{position:fixed;inset:0;background:rgba(0,0,0,.94);display:none;z-index:10;flex-direction:column}
  #preview.open{display:flex}
  #preview .bar{padding:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -29,21 +37,33 @@
  <div class="row">
   <input id="pass" type="password" placeholder="合言葉" autocomplete="current-password">
   <button id="openBtn">開く</button>
-  <select id="char"><option value="">全員</option></select>
-  <select id="cat"><option value="">全カテゴリ</option></select>
+  <select id="sort" aria-label="並び替え"><option value="new">新しい順</option><option value="old">古い順</option></select>
   <input id="q" type="search" placeholder="名前で絞り込み">
+  <button id="pageSelBtn">このページを選ぶ</button>
+  <button id="clearSelBtn">選択を消す</button>
   <button id="delBtn" class="danger" disabled>選んだ分をセーバーから外す</button>
  </div>
+ <div class="pills" id="typePills"><span class="lab">表示</span></div>
+ <div class="pills" id="ownerPills"><span class="lab">アルバム</span></div>
+ <div class="pills" id="charPills"><span class="lab">キャラ</span></div>
+ <div class="pills" id="catPills"><span class="lab">カテゴリ</span></div>
  <div id="msg">合言葉を入れて開いてね。削除は公開解除で、元のアルバム画像は消えないよ。反映は5分ぐらいかかることがあるよ。</div>
 </header>
 <main id="grid"></main>
-<div id="preview"><div class="bar"><button id="closeBtn">閉じる</button><span id="pmeta"></span><button id="pdel" class="danger">これをセーバーから外す</button></div><div class="stage" id="stage"></div></div>
+<nav id="pager"></nav>
+<div id="range"></div>
+<div id="preview"><div class="bar"><button id="closeBtn">閉じる</button><button id="prevBtn">‹ 前へ</button><button id="nextBtn">次へ ›</button><span id="pmeta"></span><button id="pdel" class="danger">これをセーバーから外す</button></div><div class="stage" id="stage"></div></div>
 <script>
 const DELETE_URL='https://script.google.com/macros/s/AKfycbxt-mKe76Ep7gF1Cqvv8UC0b8L4DIElueObqHuwIOv_C4dyrUsJXxLYVbEUq7EHJjlZ/exec';
+const PAGE_SIZE=24;
+const CHAR_ORDER=['まお','まい','ゆうか','ゆい','ゆな','あかり','すみれ','その他'];
 const $=id=>document.getElementById(id);
-let items=[],builtAt='',pass='',selected=new Set(),previewItem=null,observer=null;
+let items=[],builtAt='',pass='',selected=new Set(),previewItem=null,observer=null,page=1;
+let fType='',fOwner='',fChar='',fCat=''; // ''=全部/全員/全て、fCat='未分類'可
 const keyOf=i=>i.char&&i.char!==i.owner?`${i.owner}/${i.char}/${i.name}`:`${i.owner}/${i.name}`;
 const charOf=i=>i.char||i.owner||'';
+const isVideo=i=>(i.mime||'').startsWith('video/');
+const numOf=i=>{const m=/(\d+)/.exec(i.file||'');return m?+m[1]:0;};
 $('pass').value=localStorage.getItem('maoSecretPass')||'';
 const keyCache={};
 async function decryptBuf(url){
@@ -62,21 +82,61 @@ async function loadThumb(card,it){
   const plain=await decryptBuf(it.file+(builtAt?'?v='+encodeURIComponent(builtAt):''));
   const url=URL.createObjectURL(new Blob([plain],{type:it.mime}));
   const box=card.querySelector('.thumb'); box.innerHTML='';
-  const el=document.createElement((it.mime||'').startsWith('video/')?'video':'img');
+  const el=document.createElement(isVideo(it)?'video':'img');
   el.src=url; if(el.tagName==='VIDEO'){el.muted=true;el.playsInline=true;el.preload='metadata';}
   box.appendChild(el);
  }catch(e){card.querySelector('.thumb').textContent='読めない';}
 }
+// まおアルバム方式: 段ごとに母集団を絞って件数を再計算する
+const byType=list=>list.filter(i=>!fType||(fType==='video'?isVideo(i):!isVideo(i)));
+const byOwner=list=>list.filter(i=>!fOwner||i.owner===fOwner);
+const byChar=list=>list.filter(i=>!fChar||charOf(i)===fChar);
+const byCat=list=>list.filter(i=>!fCat||(fCat==='未分類'?!(i.cat||[]).length:(i.cat||[]).includes(fCat)));
 function filtered(){
- const c=$('char').value,cat=$('cat').value,q=$('q').value.trim().toLowerCase();
- return items.filter(i=>(!c||charOf(i)===c)&&(!cat||(i.cat||[]).includes(cat)||(cat==='未分類'&&!(i.cat||[]).length))&&(!q||keyOf(i).toLowerCase().includes(q)));
+ const q=$('q').value.trim().toLowerCase();
+ let list=byCat(byChar(byOwner(byType(items))));
+ if(q) list=list.filter(i=>keyOf(i).toLowerCase().includes(q));
+ const dir=$('sort').value==='old'?1:-1;
+ return list.slice().sort((a,b)=>dir*(numOf(a)-numOf(b))||keyOf(a).localeCompare(keyOf(b),'ja'));
+}
+function pillRow(elId,entries,current,onPick){
+ const el=$(elId); el.querySelectorAll('.pill').forEach(p=>p.remove());
+ entries.forEach(([val,label,count])=>{
+  const b=document.createElement('button');b.className='pill'+(val===current?' on':'');
+  b.textContent=`${label} ${count}`;b.onclick=()=>{onPick(val);page=1;render();window.scrollTo(0,0);};
+  el.appendChild(b);
+ });
+}
+function renderPills(){
+ // 表示段の件数は全体から
+ pillRow('typePills',[['','全部',items.length],['image','画像',items.filter(i=>!isVideo(i)).length],['video','動画',items.filter(isVideo).length]],fType,v=>fType=v);
+ // アルバム段は表示段適用後
+ const l1=byType(items);
+ const owners=[...new Set(items.map(i=>i.owner))].sort((a,b)=>a.localeCompare(b,'ja'));
+ pillRow('ownerPills',[['','全部',l1.length],...owners.map(o=>[o,o,l1.filter(i=>i.owner===o).length])],fOwner,v=>fOwner=v);
+ // キャラ段は表示+アルバム適用後。固定順、居るキャラだけ、その他は最後
+ const l2=byOwner(l1);
+ const present=[...new Set(items.map(charOf))];
+ const chars=CHAR_ORDER.filter(c=>present.includes(c)).concat(present.filter(c=>!CHAR_ORDER.includes(c)).sort((a,b)=>a.localeCompare(b,'ja')));
+ pillRow('charPills',[['','全員',l2.length],...chars.map(c=>[c,c,l2.filter(i=>charOf(i)===c).length])],fChar,v=>fChar=v);
+ // カテゴリ段は表示+アルバム+キャラ適用後。タグは総件数の多い順に動的生成
+ const l3=byChar(l2);
+ const totals={};items.forEach(i=>(i.cat||[]).forEach(t=>totals[t]=(totals[t]||0)+1));
+ const tags=Object.keys(totals).sort((a,b)=>totals[b]-totals[a]||a.localeCompare(b,'ja'));
+ pillRow('catPills',[['','全て',l3.length],['未分類','未分類',l3.filter(i=>!(i.cat||[]).length).length],
+  ...tags.map(t=>[t,t,l3.filter(i=>(i.cat||[]).includes(t)).length])],fCat,v=>fCat=v);
 }
 function render(){
- const list=filtered(); $('count').textContent=`（${list.length} / ${items.length}点）`;
+ renderPills();
+ const list=filtered();
+ const pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));
+ if(page>pages)page=pages;
+ const start=(page-1)*PAGE_SIZE, view=list.slice(start,start+PAGE_SIZE);
+ $('count').textContent=`（${list.length}枚）`;
  const grid=$('grid'); grid.innerHTML='';
  if(observer) observer.disconnect();
  observer=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)loadThumb(e.target,e.target._item)}),{rootMargin:'600px'});
- list.forEach(it=>{
+ view.forEach(it=>{
   const k=keyOf(it),card=document.createElement('div');card.className='card'+(selected.has(k)?' sel':'');card._item=it;
   card.innerHTML=`<div class="thumb">…</div><div class="meta"><label><input type="checkbox" ${selected.has(k)?'checked':''}> 選ぶ</label><div></div></div>`;
   card.querySelector('.meta div').textContent=`${charOf(it)}${it.cat&&it.cat.length?'・'+it.cat.join('・'):''}\n${it.name}`;
@@ -84,6 +144,14 @@ function render(){
   card.querySelector('input').onchange=e=>{e.target.checked?selected.add(k):selected.delete(k);card.classList.toggle('sel',e.target.checked);updateDel();};
   grid.appendChild(card);observer.observe(card);
  });
+ // ページ送り（まおアルバムと同じ24件・省略表示）
+ const pager=$('pager');pager.innerHTML='';
+ const mk=(label,p,dis,on)=>{const b=document.createElement('button');b.textContent=label;b.disabled=!!dis;if(on)b.className='on';b.onclick=()=>{page=p;render();window.scrollTo(0,0);};pager.appendChild(b);};
+ mk('‹ 前へ',page-1,page<=1);
+ const nums=[...new Set([1,page-1,page,page+1,pages].filter(p=>p>=1&&p<=pages))].sort((a,b)=>a-b);
+ let prev=0;nums.forEach(p=>{if(p-prev>1){const s=document.createElement('span');s.textContent='…';pager.appendChild(s);}mk(String(p),p,false,p===page);prev=p;});
+ mk('次へ ›',page+1,page>=pages);
+ $('range').textContent=list.length?`${list.length}件中 ${start+1}〜${start+view.length}件（${page} / ${pages}ページ・${$('sort').value==='old'?'古い順':'新しい順'}）`:'該当する写真はないよ。';
  updateDel();
 }
 function updateDel(){$('delBtn').disabled=!selected.size;$('delBtn').textContent=selected.size?`選んだ${selected.size}点をセーバーから外す`:'選んだ分をセーバーから外す';}
@@ -92,9 +160,13 @@ async function openPreview(it){
  const stage=$('stage');stage.innerHTML='読み込み中…';
  const plain=await decryptBuf(it.file+(builtAt?'?v='+encodeURIComponent(builtAt):''));
  const url=URL.createObjectURL(new Blob([plain],{type:it.mime}));
- stage.innerHTML='';const el=document.createElement((it.mime||'').startsWith('video/')?'video':'img');
+ stage.innerHTML='';const el=document.createElement(isVideo(it)?'video':'img');
  el.src=url;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}
  stage.appendChild(el);
+}
+function stepPreview(d){
+ const list=filtered();const idx=list.findIndex(i=>keyOf(i)===keyOf(previewItem));
+ const nxt=list[idx+d];if(nxt)openPreview(nxt);
 }
 async function requestDelete(keys){
  if(!keys.length)return;
@@ -113,7 +185,11 @@ async function requestDelete(keys){
 $('delBtn').onclick=()=>requestDelete([...selected]);
 $('pdel').onclick=()=>previewItem&&requestDelete([keyOf(previewItem)]);
 $('closeBtn').onclick=()=>$('preview').classList.remove('open');
-['char','cat','q'].forEach(id=>$(id).addEventListener('input',render));
+$('prevBtn').onclick=()=>stepPreview(-1);
+$('nextBtn').onclick=()=>stepPreview(1);
+$('pageSelBtn').onclick=()=>{filtered().slice((page-1)*PAGE_SIZE,page*PAGE_SIZE).forEach(i=>selected.add(keyOf(i)));render();};
+$('clearSelBtn').onclick=()=>{selected.clear();render();};
+['sort','q'].forEach(id=>$(id).addEventListener('input',()=>{page=1;render();}));
 $('openBtn').onclick=async()=>{
  pass=$('pass').value; if(!pass){$('msg').textContent='合言葉を入れてね。';return;}
  $('msg').textContent='読み込み中…';
@@ -121,11 +197,7 @@ $('openBtn').onclick=async()=>{
   const plain=await decryptBuf('manifest.enc?v='+Date.now());
   const man=JSON.parse(new TextDecoder().decode(plain));builtAt=man.builtAt||'';items=man.items||[];
   localStorage.setItem('maoSecretPass',pass);
-  const chars=[...new Set(items.map(charOf))].sort((a,b)=>a.localeCompare(b,'ja'));
-  $('char').innerHTML='<option value="">全員</option>'+chars.map(c=>`<option>${c}</option>`).join('');
-  const cats=[...new Set(items.flatMap(i=>i.cat||[]))].sort((a,b)=>a.localeCompare(b,'ja'));cats.push('未分類');
-  $('cat').innerHTML='<option value="">全カテゴリ</option>'+cats.map(c=>`<option>${c}</option>`).join('');
-  render();$('msg').textContent='写真をタップすると大きく見られるよ。不要なものは選んで外してね。';
+  page=1;render();$('msg').textContent='写真をタップすると大きく見られるよ。不要なものは選んで外してね。';
  }catch(e){$('msg').textContent='開けなかったよ。合言葉を確認してね。';}
 };
 if($('pass').value) $('openBtn').click();
