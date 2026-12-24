@@ -64,6 +64,11 @@ const keyOf=i=>i.char&&i.char!==i.owner?`${i.owner}/${i.char}/${i.name}`:`${i.ow
 const charOf=i=>i.char||i.owner||'';
 const isVideo=i=>(i.mime||'').startsWith('video/');
 const numOf=i=>{const m=/(\d+)/.exec(i.file||'');return m?+m[1]:0;};
+// 合言葉入りURL（?pass=…）で開いたら保存してURLから消す（QRで開く用）
+{const qs=new URLSearchParams(location.search);const p=qs.get('pass');
+ if(p){try{localStorage.setItem('maoSecretPass',p);}catch(e){}
+  qs.delete('pass');const q=qs.toString();
+  history.replaceState(null,'',location.pathname+(q?'?'+q:'')+location.hash);}}
 $('pass').value=localStorage.getItem('maoSecretPass')||'';
 const keyCache={};
 async function decryptBuf(url){
