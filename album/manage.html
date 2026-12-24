@@ -25,25 +25,26 @@
  .thumb .vbadge{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:13px;padding:2px 8px;border-radius:999px;pointer-events:none}
  #preview .stage{touch-action:none;overflow:hidden}
  #preview .stage img,#preview .stage video{will-change:transform}
- #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:10px}
+ #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-gap:10px;gap:10px;padding:10px}
  .card{background:#1d1d1d;border:2px solid transparent;border-radius:12px;overflow:hidden}
  .card.sel{border-color:#e66}
- .thumb{aspect-ratio:9/13;background:#000;display:flex;align-items:center;justify-content:center;cursor:pointer}
- .thumb img,.thumb video{width:100%;height:100%;object-fit:cover}
+ /* aspect-ratioは古いSafariに無いのでpaddingで縦横比を作る */
+ .thumb{position:relative;height:0;padding-top:144.44%;background:#000;cursor:pointer;overflow:hidden;text-align:center}
+ .thumb img,.thumb video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
  .meta{padding:7px;font-size:12px;line-height:1.45;word-break:break-all}
  .meta label{display:flex;gap:6px;align-items:center;font-size:14px}
  #pager{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;padding:12px}
  #pager button{min-width:44px;padding:8px 10px}
  #pager button.on{background:#e8e8e8;color:#111;font-weight:bold}
  #range{text-align:center;color:#ccc;padding:0 10px 18px;font-size:14px}
- #preview{position:fixed;inset:0;background:rgba(0,0,0,.94);display:none;z-index:10;flex-direction:column}
+ #preview{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.94);display:none;z-index:10;flex-direction:column}
  #preview.open{display:flex}
  #preview .bar{padding:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
  #preview .stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
  #preview img,#preview video{max-width:100%;max-height:100%;object-fit:contain}
 </style></head><body>
 <header>
- <h1>セーバー画像 一覧・整理 <span class="ver">v1.1</span> <span id="count"></span></h1>
+ <h1>セーバー画像 一覧・整理 <span class="ver">v1.2</span> <span id="count"></span></h1>
  <div id="filterBar"><button id="filterToggle" aria-expanded="false">絞り込み ▸</button><span id="filterSummary"></span></div>
  <div id="filters">
  <div class="row">
@@ -82,6 +83,28 @@ const albumOf=i=>{
  return i.owner||'';
 };
 const $=id=>document.getElementById(id);
+// 古いSafari対策: localStorageが使えない環境でも止まらないようにする
+const storeGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
+const storeSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+// TextEncoder/TextDecoderが無い古いSafari向けのUTF-8変換
+function utf8Encode(s){
+ if(window.TextEncoder) return new TextEncoder().encode(s);
+ const bin=unescape(encodeURIComponent(s));const buf=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+ return buf;
+}
+function utf8Decode(buf){
+ if(window.TextDecoder) return new TextDecoder().decode(buf);
+ let bin='';const CH=8192;
+ for(let i=0;i<buf.length;i+=CH) bin+=String.fromCharCode.apply(null,buf.subarray(i,i+CH));
+ return decodeURIComponent(escape(bin));
+}
+// webpが表示できない古いSafariでは、拡大表示もJPEGサムネイルで出す
+let webpOk=null;
+{const t=new Image();
+ t.onload=()=>{webpOk=t.width>0;};
+ t.onerror=()=>{webpOk=false;};
+ t.src='data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';}
 let items=[],builtAt='',pass='',selected=new Set(),previewItem=null,observer=null,page=1;
 let fType='',fOwner='',fChar='',fCat=''; // ''=全部/全員/全て、fCat='未分類'可
 const keyOf=i=>i.char&&i.char!==i.owner?`${i.owner}/${i.char}/${i.name}`:`${i.owner}/${i.name}`;
@@ -90,28 +113,35 @@ const isVideo=i=>(i.mime||'').startsWith('video/');
 const numOf=i=>{const m=/(\d+)/.exec(i.file||'');return m?+m[1]:0;};
 // 合言葉入りURL（?pass=…）で開いたら保存してURLから消す（QRで開く用）
 {const qs=new URLSearchParams(location.search);const p=qs.get('pass');
- if(p){try{localStorage.setItem('maoSecretPass',p);}catch(e){}
+ if(p){storeSet('maoSecretPass',p);
   qs.delete('pass');const q=qs.toString();
   history.replaceState(null,'',location.pathname+(q?'?'+q:'')+location.hash);}}
-$('pass').value=localStorage.getItem('maoSecretPass')||'';
+$('pass').value=storeGet('maoSecretPass')||'';
 const keyCache={};
 async function decryptBuf(url){
+ if(!window.crypto||!crypto.subtle) throw new Error('nocrypto');
  const buf=new Uint8Array(await (await fetch(url)).arrayBuffer());
- if(new TextDecoder().decode(buf.slice(0,7))!=='MAOENC1') throw new Error('bad');
+ if(utf8Decode(buf.slice(0,7))!=='MAOENC1') throw new Error('bad');
  const saltHex=[...buf.slice(7,23)].map(b=>b.toString(16).padStart(2,'0')).join('');
  if(!keyCache[saltHex]){
-  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  const base=await crypto.subtle.importKey('raw',utf8Encode(pass),'PBKDF2',false,['deriveKey']);
   keyCache[saltHex]=await crypto.subtle.deriveKey({name:'PBKDF2',salt:buf.slice(7,23),iterations:210000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
  }
  return crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(23,35)},keyCache[saltHex],buf.slice(35));
 }
 async function loadThumb(card,it){
  if(card.dataset.loaded) return; card.dataset.loaded='1';
+ const v=builtAt?'?v='+encodeURIComponent(builtAt):'';
  try{
-  const plain=await decryptBuf(it.file+(builtAt?'?v='+encodeURIComponent(builtAt):''));
-  const url=URL.createObjectURL(new Blob([plain],{type:it.mime}));
+  // 一覧は小さいサムネイル（動画はポスター画像）を使う。本体は拡大表示のときだけ読む。
+  // サムネイルが無い・読めない分は本体へフォールバックする。
+  let plain=null,mime='image/jpeg';
+  if(it.thumb){try{plain=await decryptBuf(it.thumb+v);}catch(e){plain=null;}}
+  const useThumb=!!plain;
+  if(!plain){plain=await decryptBuf(it.file+v);mime=it.mime;}
+  const url=URL.createObjectURL(new Blob([plain],{type:mime}));
   const box=card.querySelector('.thumb'); box.innerHTML='';
-  const el=document.createElement(isVideo(it)?'video':'img');
+  const el=document.createElement(!useThumb&&isVideo(it)?'video':'img');
   el.src=url;
   if(el.tagName==='VIDEO'){
    el.muted=true;el.playsInline=true;el.preload='auto';
@@ -180,14 +210,18 @@ function render(){
  $('count').textContent=`（${list.length}枚）`;
  const grid=$('grid'); grid.innerHTML='';
  if(observer) observer.disconnect();
- observer=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)loadThumb(e.target,e.target._item)}),{rootMargin:'600px'});
+ // IntersectionObserverが無い古いSafariでは、このページ分をそのまま読み込む
+ observer=window.IntersectionObserver
+  ?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)loadThumb(e.target,e.target._item)}),{rootMargin:'600px'})
+  :null;
  view.forEach(it=>{
   const k=keyOf(it),card=document.createElement('div');card.className='card'+(selected.has(k)?' sel':'');card._item=it;
   card.innerHTML=`<div class="thumb">…</div><div class="meta"><label><input type="checkbox" ${selected.has(k)?'checked':''}> 選ぶ</label><div></div></div>`;
   card.querySelector('.meta div').textContent=`${charOf(it)}${it.cat&&it.cat.length?'・'+it.cat.join('・'):''}\n${it.name}`;
   card.querySelector('.thumb').onclick=()=>openPreview(it);
   card.querySelector('input').onchange=e=>{e.target.checked?selected.add(k):selected.delete(k);card.classList.toggle('sel',e.target.checked);updateDel();};
-  grid.appendChild(card);observer.observe(card);
+  grid.appendChild(card);
+  if(observer)observer.observe(card);else loadThumb(card,it);
  });
  // ページ送り（まおアルバムと同じ24件・省略表示）
  const pager=$('pager');pager.innerHTML='';
@@ -200,13 +234,18 @@ function render(){
  updateDel();
 }
 function updateDel(){$('delBtn').disabled=!selected.size;$('delBtn').textContent=selected.size?`選んだ${selected.size}点をセーバーから外す`:'選んだ分をセーバーから外す';}
+let previewUrl=null;
 async function openPreview(it){
  previewItem=it;$('pmeta').textContent=keyOf(it);$('preview').classList.add('open');
  const stage=$('stage');stage.innerHTML='読み込み中…';
- const plain=await decryptBuf(it.file+(builtAt?'?v='+encodeURIComponent(builtAt):''));
- const url=URL.createObjectURL(new Blob([plain],{type:it.mime}));
+ const v=builtAt?'?v='+encodeURIComponent(builtAt):'';
+ // webpを表示できない端末では、画像の拡大表示もJPEGサムネイルで出す
+ const useThumb=!isVideo(it)&&webpOk===false&&it.thumb;
+ const plain=await decryptBuf((useThumb?it.thumb:it.file)+v);
+ if(previewUrl)URL.revokeObjectURL(previewUrl);
+ previewUrl=URL.createObjectURL(new Blob([plain],{type:useThumb?'image/jpeg':it.mime}));
  stage.innerHTML='';const el=document.createElement(isVideo(it)?'video':'img');
- el.src=url;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}
+ el.src=previewUrl;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;}
  stage.appendChild(el);previewEl=el;resetZoom();
 }
 function stepPreview(d){
@@ -324,17 +363,17 @@ function setFilters(open){
  $('filters').classList.toggle('open',open);
  $('filterToggle').textContent=open?'絞り込み ▾':'絞り込み ▸';
  $('filterToggle').setAttribute('aria-expanded',String(open));
- try{localStorage.setItem('manageFiltersOpen',open?'1':'0');}catch(e){}
+ storeSet('manageFiltersOpen',open?'1':'0');
 }
 $('filterToggle').onclick=()=>setFilters(!$('filters').classList.contains('open'));
-setFilters((localStorage.getItem('manageFiltersOpen')??(innerWidth>=700?'1':'0'))==='1');
+setFilters((storeGet('manageFiltersOpen')||(innerWidth>=700?'1':'0'))==='1');
 $('openBtn').onclick=async()=>{
  pass=$('pass').value; if(!pass){$('msg').textContent='合言葉を入れてね。';return;}
  $('msg').textContent='読み込み中…';
  try{
   const plain=await decryptBuf('manifest.enc?v='+Date.now());
-  const man=JSON.parse(new TextDecoder().decode(plain));builtAt=man.builtAt||'';items=man.items||[];
-  localStorage.setItem('maoSecretPass',pass);
+  const man=JSON.parse(utf8Decode(new Uint8Array(plain)));builtAt=man.builtAt||'';items=man.items||[];
+  storeSet('maoSecretPass',pass);
   page=1;render();$('msg').textContent='写真をタップすると大きく見られるよ。拡大表示はピンチで拡大縮小、ダブルタップで戻るよ。不要なものは選んで外してね。';
  }catch(e){$('msg').textContent='開けなかったよ。合言葉を確認してね。';}
 };
