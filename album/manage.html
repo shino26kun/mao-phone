@@ -134,7 +134,7 @@ function filtered(){
  return list.slice().sort((a,b)=>dir*(numOf(a)-numOf(b))||keyOf(a).localeCompare(keyOf(b),'ja'));
 }
 function pillRow(elId,entries,current,onPick){
- const el=$(elId); el.querySelectorAll('.pill').forEach(p=>p.remove());
+ const el=$(elId); el.querySelectorAll('.pill,.sep').forEach(p=>p.remove());
  entries.forEach(([val,label,count])=>{
   if(val==='__sep'){const sp=document.createElement('span');sp.className='sep';sp.textContent='｜';el.appendChild(sp);return;}
   const b=document.createElement('button');b.className='pill'+(val===current?' on':'');
