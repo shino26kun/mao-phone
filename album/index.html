@@ -29,15 +29,16 @@
   #ctl button{background:rgba(0,0,0,.65);color:#fff;
     border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:8px 14px;font-size:14px;white-space:nowrap}
   #ctl button.on{background:rgba(255,255,255,.92);color:#000}
-  #settings{position:absolute;right:8px;top:60px;max-width:min(320px,calc(100vw - 16px));
+  #settings{position:absolute;left:8px;right:8px;top:60px;max-height:calc(100vh - 68px);
+    overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
     background:rgba(0,0,0,.82);border:1px solid rgba(255,255,255,.35);border-radius:16px;
-    padding:14px;color:#fff;display:none;z-index:5}
+    padding:10px;color:#fff;display:none;z-index:5;box-sizing:border-box}
   #settings.open{display:block}
-  #settings h2{margin:0 0 8px;font-size:15px;font-weight:normal;color:#ddd}
-  #settings h2:not(:first-child){margin-top:14px}
-  #owners,#kinds,#cats{display:flex;flex-wrap:wrap;gap:8px}
+  #settings h2{margin:0 0 6px;font-size:13px;font-weight:normal;color:#ddd}
+  #settings h2:not(:first-child){margin-top:10px}
+  #owners,#kinds,#cats{display:flex;flex-wrap:wrap;gap:6px}
   #owners button,#kinds button,#cats button{background:rgba(255,255,255,.14);color:#fff;
-    border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:10px 16px;font-size:15px;white-space:nowrap}
+    border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:7px 11px;font-size:13px;white-space:nowrap}
   #owners button.on,#kinds button.on,#cats button.on{background:rgba(255,255,255,.92);color:#000}
   body.night #bottombar,body.night #topright{opacity:.45}
   body.bright .slide img,body.bright .slide video{filter:none}
@@ -47,7 +48,7 @@
 <div id="msg">読み込み中…</div>
 <div class="slide" id="a"><img alt=""><video muted playsinline style="display:none"></video></div>
 <div class="slide" id="b"><img alt=""><video muted playsinline style="display:none"></video></div>
-<div id="ver">v2.3</div><div id="topright"><button id="setBtn" aria-label="設定">⚙</button><button id="fsBtn">全画面</button></div>
+<div id="ver">v2.4</div><div id="topright"><button id="setBtn" aria-label="設定">⚙</button><button id="fsBtn">全画面</button></div>
 <div id="settings"><h2>メンバー</h2><div id="owners"></div><h2>カテゴリ</h2><div id="cats"></div><h2>写真／ビデオ</h2><div id="kinds"><button data-kind="both">両方</button><button data-kind="photo">写真のみ</button><button data-kind="video">ビデオのみ</button></div></div>
 <div id="bottombar"><div id="hud"></div><div id="ctl"><button id="brightBtn">明るく</button></div><div id="ownerTag"></div><div id="clock"></div></div>
 <script>
