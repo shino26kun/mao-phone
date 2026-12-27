@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ホームディスプレイ</title>
+<style>
+  html, body { margin:0; padding:0; height:100%; background:#0b1220; overflow:hidden; }
+  iframe { border:0; width:100%; height:100%; display:block; }
+  #msg { color:#bcd2ee; font-family:sans-serif; padding:2em; font-size:4vmin; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  // Apps Script の exec URL は公開リポジトリへ書かない。
+  // 初回は QR 等で ?u=<URLエンコードしたexec URL> 付きで開き、
+  // 端末の localStorage へ保存して以後はパラメータなしで開ける。
+  var KEY = "hdExecUrl";
+  var params = new URLSearchParams(location.search);
+  var u = params.get("u");
+  if (u && u.indexOf("https://script.google.com/") === 0) {
+    try { localStorage.setItem(KEY, u); } catch (e) {}
+    // URL から u を消して履歴・画面に残さない
+    history.replaceState(null, "", location.pathname);
+  } else {
+    try { u = localStorage.getItem(KEY); } catch (e) { u = null; }
+  }
+  if (!u) {
+    document.body.innerHTML = '<div id="msg">設定用QRから開いてね</div>';
+    return;
+  }
+  function frameUrl() {
+    return u + (u.indexOf("?") >= 0 ? "&" : "?") + "embed=1";
+  }
+  var frame = document.createElement("iframe");
+  frame.src = frameUrl();
+  frame.setAttribute("allow", "fullscreen; wake-lock; camera");
+  document.body.appendChild(frame);
+
+  // ホームディスプレイ本体（Index）からの自動更新依頼を受ける。
+  // 本体は新版検知時に postMessage({type:"hd-reload"}) を送る形へ変更する
+  // （従来のトップフレーム遷移だと親ページから抜けて警告バーが戻るため）。
+  window.addEventListener("message", function (ev) {
+    if (!ev.data || ev.data.type !== "hd-reload") return;
+    // 送信元が Apps Script 配下であることだけ確認する
+    // （HTML実体は script.googleusercontent.com から配信される）
+    var host = "";
+    try { host = new URL(ev.origin).hostname; } catch (e) { return; }
+    if (!/(^|\.)googleusercontent\.com$/.test(host) &&
+        host !== "script.google.com") return;
+    frame.src = frameUrl() + "&update=" + Date.now();
+  });
+})();
+</script>
+</body>
+</html>
