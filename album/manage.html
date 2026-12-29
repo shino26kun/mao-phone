@@ -77,7 +77,7 @@ const CHAR_ORDER=['まお','まい','まい旧','ゆうか','ゆうか旧','ゆ�
 const ALBUMS=['まお','ゆい','あかり'];
 const albumOf=i=>{
  if(i.owner==='まお'||i.owner==='まい'||i.owner==='ゆうか')return 'まお';
- if(i.owner==='ゆい'||i.owner==='ゆな'||i.owner==='ゆか')return 'ゆい';
+ if(i.owner==='ゆい'||i.owner==='ゆり'||i.owner==='ゆな'||i.owner==='ゆか')return 'ゆい';
  if(i.owner==='あかり'||i.owner==='すみれ')return 'あかり';
  if(i.owner==='その他')return i.name.startsWith('other-')?'ゆい':'あかり';
  return i.owner||'';
