@@ -97,7 +97,7 @@ function applyOwner(){
 function buildOwnerButtons(){
   const counts={};
   allItems.forEach(i=>{const c=itemChar(i); if(c) counts[c]=(counts[c]||0)+1;});
-  const ORDER=['まお','まい','まい旧','ゆうか','ゆうか旧','ゆい','ゆい旧','ゆな','あかり','すみれ','ゆか','その他']; // 旧版キャラは本人の隣、その他は最後（2026-12-25）
+  const ORDER=['まお','まい','まい旧','ゆうか','ゆうか旧','ゆい','ゆり','ゆな','あかり','すみれ','ゆか','その他']; // 旧版キャラは本人の隣、その他は最後（2026-12-25）
   const chars=[...ORDER.filter(c=>c!=='その他'&&counts[c]),...Object.keys(counts).filter(c=>!ORDER.includes(c)).sort((a,b)=>a.localeCompare(b,'ja')),...(counts['その他']?['その他']:[])];
   const owners=['all',...chars];
   const box=$('owners'); box.innerHTML='';
